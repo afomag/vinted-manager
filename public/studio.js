@@ -3,7 +3,8 @@ import { listingUrl, market, moveVisiblePhoto, reviewList, reviewPending } from 
 import { makeZip } from './export.js';
 
 export function included(item) {
-  const available=item.photos.filter(id=>!item.privatePhotos?.includes(id) && id!==item.alternative);
+  const available=item.photos.filter(id=>!item.privatePhotos?.includes(id) &&
+    !item.protectedPhotos?.includes(id) && id!==item.alternative);
   return available.includes(item.cover)?[item.cover,...available.filter(id=>id!==item.cover)]:available;
 }
 
@@ -22,7 +23,9 @@ export function studio(item, controls) {
   const visible=()=>item.photos.filter(id=>id!==item.alternative);
   let photos=visible();
   let picked=photos.includes(item.cover)?item.cover:photos[0];
-  let tab='text';
+  const restore=controls.restore;
+  if(item.photos.includes(restore?.picked))picked=restore.picked;
+  let tab=restore?.tab||'text';
   const live=()=>root.querySelector('#showcase')===frame;
   const label=id=>item.labels?.[id]||'Fotografia '+(photos.indexOf(id)+1);
   root.innerHTML=`<article id="showcase">
@@ -30,26 +33,27 @@ export function studio(item, controls) {
     <div class="desk">
       <section id="album" aria-label="Fotografias"></section>
       <section class="listing">
-        <div class="spread"><span class="overline">${esc([f.category||f.brand,f.color].filter(Boolean).join(' · ')||'Anúncio')}</span>
-        <span class="state" id="state"></span></div>
-        <h1>${esc(f.name)}</h1>
+        <h1>${esc(f.name||'Peça sem nome')}</h1>
+        <div class="spread"><span class="small">${esc([f.brand||f.category,f.color,f.size].filter(Boolean).join(' · '))}</span>
+        <span class="state" id="state" role="status"></span></div>
         <div class="offer"><strong>${f.price?euro(f.price):'Sem preço'}</strong>
         <span>${esc(f.condition||'Estado por definir')}</span>
         ${button('editDetails','Editar ficha','pen-line','ghost')}</div>
-        <label class="block">Anúncio publicado<input id="listingUrl" type="url" inputmode="url" placeholder="https://www.vinted.pt/items/…" value="${esc(listingUrl(f.listingUrl))}"></label>
-        ${listingUrl(f.listingUrl)?'<p class="small"><a target="_blank" rel="noopener noreferrer" href="'+esc(listingUrl(f.listingUrl))+'">Abrir anúncio publicado</a></p>':''}
-        <div id="views" class="viewTabs"></div>
+        <div id="views" class="viewTabs" role="group" aria-label="Preparar anúncio"></div>
         <div id="contents"></div>
+        <label class="block">Link do anúncio publicado<input id="listingUrl" name="listingUrl" type="url" inputmode="url" autocomplete="off" placeholder="https://www.vinted.pt/items/…" value="${esc(listingUrl(f.listingUrl))}"></label>
+        <p class="small"><a id="published" target="_blank" rel="noopener noreferrer" ${listingUrl(f.listingUrl)?'href="'+esc(listingUrl(f.listingUrl))+'"':'hidden'}>Abrir anúncio publicado</a></p>
       </section>
     </div>
   </article>`;
   const frame=$('#showcase');
   const album=$('#album');
   function photo(){
+    const focused=album.contains(document.activeElement)?document.activeElement.dataset:null;
     if(!picked){album.innerHTML='<div class="empty panel">'+icon('images','large')+button('editDetails','Adicionar fotografias','plus')+'</div>';return;}
     const alt=picked===item.alternative;
     const keep=included(item).includes(picked);
-    const cover=picked===item.cover;
+    const cover=keep&&picked===item.cover;
     const index=photos.indexOf(picked);
     const scroll=$('.strip',album)?.scrollLeft||0;
     album.innerHTML=`<div class="print">
@@ -66,13 +70,25 @@ export function studio(item, controls) {
       ${alt?'<p class="note">Estudo de luz gerado por IA. Alguns detalhes mudaram. Só para comparação privada.</p>':''}`;
     $('.strip',album).scrollLeft=scroll;
     for(const b of $$('[data-pick]',album))b.onclick=()=>{picked=b.dataset.pick;photo();};
+    const selected=$('[data-pick][aria-pressed=true]',album);
+    if(focused){
+      const control=focused.act&&$(`[data-act="${focused.act}"]`,album);
+      (control||selected)?.focus({preventScroll:true});
+    }
+    if(selected && (focused || restore)){
+      const strip=$('.strip',album);
+      const bounds=selected.getBoundingClientRect(), track=strip.getBoundingClientRect();
+      if(bounds.left<track.left||bounds.right>track.right)strip.scrollLeft+=bounds.left-track.left-5;
+    }
   }
   function status(){
+    const focus=document.activeElement.dataset.view;
     const remaining=(item.checks||[]).filter(c=>!c.done).length;
     $('#state').innerHTML=icon(item.reviewed?'circle-check':'file-text')+(item.reviewed?'Revisto':'Rascunho');
     $('#views').innerHTML=[['text','Anúncio'],['market','Preços'],['review','Revisão']].map(([key,title])=>
       '<button data-view="'+key+'" aria-pressed="'+(key===tab)+'">'+title+(key==='review'&&remaining?'<b>'+remaining+'</b>':'')+'</button>').join('');
     for(const b of $$('[data-view]'))b.onclick=()=>{tab=b.dataset.view;draw();};
+    if(focus)$(`[data-view="${tab}"]`).focus({preventScroll:true});
   }
   function draw(){
     status();
@@ -88,14 +104,16 @@ export function studio(item, controls) {
       return;
     }
     if(tab==='review'){
-      area.innerHTML=`<h3>Antes de publicar</h3>${item.note?'<p class="note">'+esc(item.note)+'</p>':''}
+      const completed=item.checks.filter(c=>c.done).length;
+      area.innerHTML=`<div class="spread"><h3>Antes de publicar</h3><span class="small" role="status">${completed} de ${item.checks.length}</span></div>${item.note?'<p class="note">'+esc(item.note)+'</p>':''}
         ${(item.checks||[]).map((c,i)=>`<label class="verify"><input type="checkbox" data-check="${i}" ${c.done?'checked':''}>${esc(c.text)}</label>`).join('')}
         <p class="small">${included(item).length} fotos no ZIP. As fotos privadas ficam no teu inventário.</p>
-        <div class="actions">${button('approve',item.reviewed?'Reabrir revisão':'Marcar como revisto','check','dark')}
-        ${item.reviewed&&!blocked(item)?'<a class="btn" target="_blank" rel="noreferrer" href="https://www.vinted.pt/items/new">Abrir Vinted</a>':''}
-        ${listingUrl(f.listingUrl)?'<a class="btn" target="_blank" rel="noopener noreferrer" href="'+esc(listingUrl(f.listingUrl))+'">Ver anúncio publicado</a>':''}</div>`;
+        ${item.stale?'<p class="warn">A ficha mudou. Atualiza o rascunho em Editar ficha.</p>':''}
+        <div class="actions">${button('approve',item.reviewed?'Reabrir revisão':'Marcar como revisto','check',item.reviewed?'ghost':'dark')}
+        ${item.reviewed&&!blocked(item)?button('kit','Descarregar ZIP','download','dark')+'<a class="btn" target="_blank" rel="noreferrer" href="https://www.vinted.pt/items/new">Abrir Vinted</a>':''}</div>`;
       for(const check of $$('[data-check]'))check.onchange=()=>{
         item.checks[+check.dataset.check].done=check.checked;item.reviewed=false;change(item);draw();
+        $(`[data-check="${check.dataset.check}"]`).focus({preventScroll:true});
       };
       return;
     }
@@ -158,11 +176,11 @@ export function studio(item, controls) {
       if(blocked(item)&&['allCopy','titleCopy','bodyCopy','kit','approve','study'].includes(key))return;
       switch(key){
         case 'editDetails': edit();break;
-        case 'study': compare();break;
-        case 'verify': tab='review';draw();break;
+        case 'study': compare(tab,picked);break;
+        case 'verify': tab='review';draw();$('[data-view=review]').focus();break;
         case 'approve':
           if(!item.reviewed&&(reviewPending(item)||item.stale||!d.title.trim()||!d.description.trim()||!included(item).length||!(Number(f.price)>0)))return toast('Confirma a revisão, o preço, as fotografias e o texto.');
-          item.reviewed=!item.reviewed;save(item);draw();break;
+          item.reviewed=!item.reviewed;save(item);draw();$('[data-act=approve]').focus({preventScroll:true});break;
         case 'titleCopy': await copy(d.title);break;
         case 'bodyCopy': await copy(d.description);break;
         case 'allCopy': await copy(fullText());break;
@@ -192,8 +210,8 @@ export function studio(item, controls) {
     const next=listingUrl(listingField.value.trim());
     if(listingField.value.trim()&&!next){toast('Indica um URL de anúncio da Vinted.');listingField.value=listingUrl(f.listingUrl);return;}
     f.listingUrl=next;change(item);
-    listingField.nextElementSibling?.matches('p.small')&&listingField.nextElementSibling.remove();
-    if(next)listingField.insertAdjacentHTML('afterend','<p class="small"><a target="_blank" rel="noopener noreferrer" href="'+esc(next)+'">Abrir anúncio publicado</a></p>');
-    draw();
+    const link=$('#published');
+    link.hidden=!next;
+    if(next)link.href=next;else link.removeAttribute('href');
   };
 }

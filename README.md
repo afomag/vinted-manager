@@ -6,6 +6,14 @@ Estúdio privado para preparar anúncios de artigos em segunda mão. O utilizado
 
 Com Node.js 22.13 ou superior e npm, executa `npm ci`, `npm test`, `npm run build` e `npm run dev`. Abre [o estúdio local](http://127.0.0.1:8766/). Volta a executar o build depois de editar os ficheiros. A pré-visualização funciona apenas na interface local e usa SQLite e ficheiros em `data/`. Não exposes este servidor na rede. Para mover registos entre instalações, usa a exportação e a importação em Inventário. As cópias JSON incluem fotos.
 
+## Interface e instalação
+
+O Acervo usa o tema do sistema até escolheres o modo claro ou escuro no cabeçalho. A escolha fica neste navegador. No telemóvel, a navegação passa para a parte inferior. Em **Estúdio**, podes fotografar diretamente ou carregar várias imagens. A página mostra as peças recentes sem abrir automaticamente a última ficha.
+
+Com HTTPS ou no servidor local, usa **Instalar Acervo** no rodapé quando o navegador apresentar essa opção. Em alternativa, usa o menu do navegador ou, no iPhone, **Partilhar → Adicionar ao ecrã principal**. É necessário acesso ao servidor para consultar e guardar o inventário. O service worker só apresenta um aviso se a página inicial não responder; não guarda fichas, fotografias nem respostas da API em cache. A pré-visualização em `127.0.0.1` só é acessível no próprio computador.
+
+As decisões visuais estão em `.stitch/DESIGN.md`. As quatro skills adaptadas ao projeto em `.cursor/skills/` são documentação de desenvolvimento e não entram no site.
+
 ## Alojamento
 
 A versão privada usa a identidade autenticada pelo Sites, a base D1 e o armazenamento R2. Mantém o acesso reservado ao proprietário. Para atualizar, testa o commit, gera o build e publica uma versão privada no projeto Sites existente. A ligação a um segundo repositório GitHub serve para histórico e revisão do código. As atualizações do site exigem publicação no Sites.
@@ -18,11 +26,17 @@ O protótipo original usava IndexedDB. A versão atual mantém os dados da aplic
 
 ## Preparação de anúncios
 
+Quando há pelo menos três anúncios com preços válidos e alguma variação, a comparação propõe três estratégias: venda rápida (percentil 25), equilibrado (mediana) e maior margem (percentil 75). Se houver pelo menos três anúncios próximos, usa apenas esses. São preços pedidos, não previsões de venda. Escolher um preço ou voltar da comparação repõe a fotografia e o separador da peça.
+
 O estúdio permite editar e copiar o texto, rever preços e descarregar um ZIP com a capa em primeiro lugar. Os ficheiros privados ficam fora da seleção. Cada exportação é montada em memória no navegador. A fotografia original deve representar o artigo à venda. Guarda as variantes geradas apenas para comparação privada. Ao gerar o rascunho, o Acervo cria uma lista de revisão local. A peça só fica revista depois de confirmares esses pontos. Podes reordenar as fotografias e guardar o URL do anúncio depois de o publicares na Vinted. A publicação continua manual.
 
 O serviço opcional de entrega inicial admite apenas a criação de uma ficha num espaço separado. Requer as variáveis secretas ACERVO_DROP_ID, ACERVO_DROP_OWNER e ACERVO_DROP_SECRET no servidor, além do controlo de acesso do alojamento privado. A gravação fecha após a criação da ficha. Só a conta do destinatário pode consultar e editar a entrega. Preserva o identificador e o destinatário entre versões. A exportação e a importação de inventário permitem migrar a ficha.
 
 ## Painel e inventário
+
+O painel compara as contas com o mês anterior e permite escolher um dos últimos seis meses no gráfico. O destaque de margem usa o lucro apurado dividido pelo valor final da venda. Os alertas abrem o inventário filtrado com as peças correspondentes.
+
+Na grelha ou na lista, podes combinar filtros de marca, tamanho, preço, estado da venda, condição e estado do anúncio. A seleção em lote altera a localização ou o fornecedor das peças em stock. Uma venda não pode entrar no lote. O modo **Privacidade** oculta custos, lucros e localizações na listagem; não é um controlo de acesso e não altera o painel financeiro, a ficha nem os ficheiros exportados.
 
 O painel calcula a faturação do mês pela data e pelo preço efetivo da venda. Os estados Vendido, Enviado e Concluído contam uma única vez por peça. Voltar a um estado anterior a Vendido retira a venda do relatório. O lucro desconta a compra e as despesas adicionais de cada venda. Deixa o custo vazio se estiver por confirmar e indica zero se a peça foi oferecida. Sem o custo de todas as vendas, o lucro mensal fica por apurar. As despesas vazias contam como zero. Os cálculos usam cêntimos e não incluem impostos ou despesas gerais não registadas.
 
@@ -34,7 +48,9 @@ Em Inventário, abre Gerir para registar uma venda, a localização, o fornecedo
 
 Carrega primeiro uma fotografia do artigo inteiro e junta uma imagem nítida da etiqueta. A análise começa depois de guardar as fotos. Podes pará-la ou voltar a usar **Analisar fotos** na ficha. O processamento de reconhecimento corre no navegador. Nenhuma foto é enviada a serviços externos de reconhecimento. As fotografias continuam a ser guardadas no inventário privado.
 
-O leitor procura texto junto de códigos de barras, lê até duas faixas de referências e até três fotos com mais contraste com Tesseract em português e inglês. Combina palavras, marcas e códigos conhecidos e pode reutilizar os dados de produto de uma referência já registada. Se faltar o tipo de artigo, usa MobileNet V1 com TensorFlow.js e WebAssembly sobre a primeira imagem. A primeira utilização pode descarregar cerca de 19 MB de recursos visuais do próprio Acervo, além do leitor de texto. O modelo identifica uma seleção de categorias. Nem todos os produtos e logótipos são reconhecíveis.
+O leitor procura texto junto de códigos de barras, lê até duas faixas de referências e até três fotos com mais contraste com Tesseract em português e inglês. Combina palavras, marcas e códigos conhecidos e pode reutilizar os dados de produto de uma referência já registada. Se faltar o tipo de artigo, usa MobileNet V1 com TensorFlow.js e WebAssembly sobre a primeira imagem e, se necessário, tenta uma segunda fotografia com detalhe e sem código de barras detetado. A primeira utilização pode descarregar cerca de 19 MB de recursos visuais do próprio Acervo, além do leitor de texto. O modelo identifica uma seleção de categorias. Nem todos os produtos e logótipos são reconhecíveis.
+
+Durante a análise, o navegador compara os ficheiros para detetar duplicados exatos e estima a nitidez pelo contraste dos contornos. Uma superfície lisa também pode gerar um aviso. Nada é apagado automaticamente. Os resultados ficam em memória durante a sessão; usa **Analisar fotos** para repetir a verificação em todas as fotografias originais.
 
 Os resultados são sugestões editáveis. O sistema preenche campos vazios, preserva textos manuais e não estima estado, preço ou autenticidade. Se só reconhecer a marca ou o tamanho, completa o nome e gera o rascunho. Confirma os dados e retira da seleção fotos com informações pessoais ou números de série antes de exportar.
 

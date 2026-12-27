@@ -75,17 +75,20 @@ export function moveVisiblePhoto(photos, id, offset, hidden) {
 export function draft(fields = {}) {
   const name = clean(fields.name);
   const brand = clean(fields.brand);
-  const title = headline(fields, true).join(' · ');
+  const model = clean(fields.model);
   const article = [name, contains(name, brand) ? '' : brand].filter(Boolean).join(' ');
+  const titleParts = headline(fields, true);
+  if (model && !contains(article, model)) titleParts.splice(1, 0, model);
+  const title = titleParts.join(' · ');
+  const state = clean(fields.condition);
+  const condition = {Bom:'Bom estado', 'Muito bom':'Muito bom estado', Satisfatório:'Estado satisfatório'}[state] || state;
+  const size = clean(fields.size);
+  const colour = clean(fields.color);
+  const material = clean(fields.material);
   const description = [
-    article,
-    [
-      ['Referência', fields.model],
-      ['Tamanho', fields.size],
-      ['Cor', fields.color],
-      ['Material', fields.material],
-      ['Estado', fields.condition]
-    ].filter(([, value]) => clean(value)).map(([label, value]) => label + ': ' + clean(value)).join('\n'),
+    [article, size && 'tamanho ' + size].filter(Boolean).join(', '),
+    [condition, colour && 'Cor: ' + colour, material && 'Material: ' + material,
+      model && !contains(article, model) && 'Referência: ' + model].filter(Boolean).join('\n'),
     String(fields.details ?? '').trim()
   ].filter(Boolean).join('\n\n');
   return { title, description };
@@ -221,8 +224,22 @@ export function market(fields = {}, comparables = []) {
     };
   };
   const all = stats(items);
-  const close = stats(items.filter(item => similarity(fields, item.title) >= 4));
-  return { ...all, items, closeMedian: close.median, closeLow: close.low, closeHigh: close.high, closeCount: close.count };
+  const similar = items.filter(item => similarity(fields, item.title) >= 4);
+  const close = stats(similar);
+  // Quartis observados, sem inferir vendas nem prometer prazos.
+  const sample = similar.length >= 3 ? similar : items;
+  const sorted = sample.map(row => Math.round(row.price*100)).sort((a,b) => a-b);
+  const quartile = fraction => {
+    const index = (sorted.length - 1) * fraction;
+    const lower = Math.floor(index);
+    const difference = sorted[Math.ceil(index)] - sorted[lower];
+    return Math.round(sorted[lower] + difference * (index-lower)) / 100;
+  };
+  const strategies = sorted.length >= 3 && sorted[0] !== sorted.at(-1) ? {
+    count: sorted.length, similar: sample === similar,
+    quick: quartile(.25), normal: quartile(.5), high: quartile(.75)
+  } : null;
+  return { ...all, items, strategies, closeMedian: close.median, closeLow: close.low, closeHigh: close.high, closeCount: close.count };
 }
 
 // Only reuse comparisons from an explicit, closely matching earlier search.

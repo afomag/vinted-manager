@@ -16,7 +16,7 @@ export function pricesView(item,config) {
   const f=item.fields;
   return '<div class="market-grid">'+
     '<div class="panel"><h2>Procurar semelhantes</h2><p>Começa pelo modelo, marca e tamanho. Podes juntar as fotos depois.</p>'+
-    '<div id="marketQuery"><input aria-label="Termos da pesquisa" id="query" placeholder="Ex. Casaco de ganga Levi’s M" value="'+escape(item.query ?? [f.name,f.brand,f.size].filter(Boolean).join(' '))+'">'+
+    '<div id="marketQuery"><input aria-label="Termos da pesquisa" name="query" autocomplete="off" id="query" placeholder="Ex. Casaco de ganga Levi’s M…" value="'+escape(item.query ?? [f.name,f.brand,f.size].filter(Boolean).join(' '))+'">'+
     '<a id="visit" class="btn dark" target="_blank" rel="noopener noreferrer" href="https://www.vinted.pt/catalog">'+icon('search')+'Abrir na Vinted</a></div>'+
     '<div id="previous"></div>'+
     (config.web?'<div class="block">'+button('web','Procurar anúncios públicos','search')+'<p class="small">Pesquisa no índice da Brave. Confirma os preços e a disponibilidade nos anúncios.</p></div>':'')+
@@ -24,7 +24,7 @@ export function pricesView(item,config) {
     '<textarea id="paste" aria-label="Anúncios comparáveis" rows="5" placeholder="Casaco de ganga M · 28,00 €&#10;Casaco azul M · 32,00 €"></textarea>'+
     '<div class="actions" style="margin-top:12px">'+button('parse','Adicionar preços','plus','dark')+button('scan','Ler captura','scan-text')+'</div>'+
     '<div id="scanStatus" role="status" class="small"></div></div></div>'+
-    '<div><div id="suggestion"></div><div id="entries" class="entries"></div>'+
+    '<div><div id="suggestion" aria-live="polite"></div><div id="strategies"></div><div id="entries" class="entries"></div>'+
     '<div class="block"><h3>Estimativa pelo preço original</h3><p class="small">Usada quando ainda não tens anúncios para comparar.</p><div class="fields">'+
     field('retail','Preço de loja (€)',f.retail,'Ex. 80','number','min="0" step="0.01"')+conditionSelect(f.condition)+'</div></div></div></div>';
 }
@@ -70,18 +70,24 @@ export function wireMarket(item,changed,use,config,pieces) {
     list.innerHTML=items.map((entry,i)=>'<div class="entry"><span>'+(entry.url?'<a target="_blank" rel="noopener noreferrer" href="'+escape(entry.url)+'">':'')+
       escape(entry.title||'Anúncio '+(i+1))+(entry.url?'</a>':'')+'</span><b>'+euro(entry.price)+'</b>'+iconButton('remove-'+i,'Retirar preço '+(i+1),'x')+'</div>').join('');
     for (const [i,b] of $$('button',list).entries()) b.onclick=()=>{item.comparables=items.filter((_,idx)=>idx!==i);changed();render();};
-    const apply=$('[data-act=use]');
-    if(apply) apply.onclick=()=>{
+    const apply=value=>{
       if(flagged({name:item.query})) return toast('Revê a autenticidade da peça primeiro.');
-      use(median);
+      use(value);
     };
-    const closeApply=$('[data-act=useClose]');
-    if(closeApply) closeApply.onclick=()=>{
-      if(flagged({name:item.query})) return toast('Revê a autenticidade da peça primeiro.');
-      use(closeMedian);
-    };
+    const standard=$('[data-act=use]'), close=$('[data-act=useClose]');
+    if(standard)standard.onclick=()=>apply(median);
+    if(close)close.onclick=()=>apply(closeMedian);
+    const s=result.strategies, choices=$('#strategies');
+    choices.replaceChildren();
+    if(s){
+      const options=[['Venda rápida',s.quick],['Equilibrado',s.normal],['Maior margem',s.high]];
+      choices.innerHTML=`<h3>Escolher estratégia</h3>
+        <p class="small">Quartis de ${s.count} anúncios${s.similar?' próximos':''}. São preços pedidos, sem garantia de venda ou lucro.</p>
+        <div class="priceChoices">${options.map(([label,price])=>`<button type="button"><span>${label}</span><b>${euro(price)}</b></button>`).join('')}</div>`;
+      $$('button',choices).forEach((button,i)=>button.onclick=()=>apply(options[i][1]));
+    }
   }
-  for(const input of $$('.market-grid [name]')) input.oninput=()=>{f[input.name]=input.value;if(input.name==='condition'&&item.draft){item.reviewed=false;item.stale=true;}changed();render();};
+  for(const input of $$('.market-grid [name=retail],.market-grid [name=condition]')) input.oninput=()=>{f[input.name]=input.value;if(input.name==='condition'&&item.draft){item.reviewed=false;item.stale=true;}changed();render();};
   const add=values=>{
     const incoming=market(f,values).items.filter(v=>v.price>=1&&v.price<=30000);
     if(!incoming.length) return toast('Sem preços válidos. Confirma os valores na captura ou escreve um preço por linha.');

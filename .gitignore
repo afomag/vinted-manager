@@ -19,5 +19,7 @@ uploads/
 public/img/
 *.webp
 *.png
+!public/icon-192.png
+!public/icon-512.png
 *.jpg
 *.jpeg

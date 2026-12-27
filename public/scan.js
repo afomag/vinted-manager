@@ -1,3 +1,22 @@
+// Compare only local file bytes. Never delete a photo based on a quality estimate.
+export async function photoFingerprint(blob){
+  return new Uint8Array(await crypto.subtle.digest('SHA-256',await blob.arrayBuffer())).join('.');
+}
+
+export function lowDetail(rgba,width,height){
+  if(width<3||height<3)return true;
+  let energy=0;
+  const stride=width*4;
+  for(let y=1;y<height-1;y++){
+    for(let x=1;x<width-1;x++){
+      const i=y*stride+x*4+1;
+      const edge=4*rgba[i]-rgba[i-4]-rgba[i+4]-rgba[i-stride]-rgba[i+stride];
+      energy+=edge*edge;
+    }
+  }
+  return energy/((width-2)*(height-2))<25;
+}
+
 // Look for close, alternating vertical bars. Read only the small print underneath.
 // The crops live in memory and are never saved as product photos.
 export async function inspect(blob){
@@ -40,18 +59,28 @@ export async function inspect(blob){
     });
     strip=await new Promise(r=>sheet.toBlob(r));
   }
-  c.width=0;
-  return {strip,score:score/Math.max(w*h,1)};
+  const sample=document.createElement('canvas');
+  const ratio=Math.min(1,360/Math.max(w,h));
+  const sw=sample.width=Math.max(1,Math.round(w*ratio)),sh=sample.height=Math.max(1,Math.round(h*ratio));
+  const pen=sample.getContext('2d');
+  pen.drawImage(c,0,0,sw,sh);
+  const soft=lowDetail(pen.getImageData(0,0,sw,sh).data,sw,sh);
+  c.width=sample.width=0;
+  return {strip,soft,score:score/Math.max(w*h,1)};
 }
 
-export async function recognizeBatch(files,catalog,progress,active){
+export async function recognizeBatch(files,catalog,progress,active,quality=()=>{}){
   const [{readPhoto},{infer}]=await Promise.all([import('/ocr/read.js'),import('./identify.js')]);
   const samples=[],readings=[];
   let failures=0;
   for(const [i,file] of files.entries()){
     if(!active())return;
     progress('A procurar etiquetas',i/files.length*.18);
-    try{samples.push({...await inspect(file),file});}catch{failures++;}
+    try{
+      const sample=await inspect(file);
+      quality(i,{soft:sample.soft,hash:await photoFingerprint(file)});
+      samples.push({...sample,file});
+    }catch{failures++;}
   }
   samples.sort((a,b)=>b.score-a.score);
   async function read(file){
@@ -77,7 +106,14 @@ export async function recognizeBatch(files,catalog,progress,active){
   progress('A identificar o tipo de artigo',.86);
   try{
     const {classify}=await import('/vision/infer.js');
-    const prediction=await classify(files[0]);
-    return {...infer(readings,prediction,catalog),failures};
+    // If the first shot is inconclusive, try a second clear image, not a barcode.
+    const extra=samples.find(s=>s.file!==files[0]&&!s.soft&&!s.strip);
+    for(const image of extra?[files[0],extra.file]:[files[0]]){
+      if(!active())return;
+      const prediction=await classify(image);
+      const guess=infer(readings,prediction,catalog);
+      if(guess.fields.name)return {...guess,failures};
+    }
+    return {...result,failures};
   }catch{return {...result,failures:failures+1};}
 }

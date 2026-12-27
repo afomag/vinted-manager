@@ -1,0 +1,343 @@
+.acervo-dashboard {
+  --db-pad: 28px;
+  --db-gap: 24px;
+  font-variant-numeric: tabular-nums;
+  container: dashboard / inline-size;
+}
+.acervo-dashboard :is(h1,h2) {
+  font: 400 2.25rem/1.08 var(--serif);
+  letter-spacing: -.03em;
+  text-wrap: balance;
+}
+.acervo-dashboard h1 { font-size: 4rem }
+.db-heading,.db-buttons,.db-key,.db-ratios,.db-brands summary,.db-brands div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.db-heading>span,.db-ratios,.db-stock p,.db-book p,.db-key,.db-brands div {
+  color: var(--muted);
+  font-size: .9rem;
+}
+.db-title { margin-bottom: var(--db-gap) }
+.db-month { position: relative; max-width: 100% }
+.db-month select {
+  padding: 10px 36px 10px 40px;
+  min-height: 44px;
+  width: auto;
+  max-width: 100%;
+  color: var(--ink);
+  font-size: .94rem;
+  border: 1px solid var(--line);
+  cursor: pointer;
+}
+.db-month select:hover { border-color: var(--pine) }
+.db-month .icon {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--pine);
+  pointer-events: none;
+}
+
+/* As contas e o gráfico partilham o mesmo período. */
+.db-book {
+  display: grid;
+  grid-template-columns: minmax(0, 9fr) minmax(0, 11fr);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: var(--db-pad);
+  gap: var(--db-gap) var(--db-pad);
+}
+.db-book>* { min-width: 0 }
+.db-statement table {
+  width: 100%;
+  table-layout: fixed;
+  border-spacing: 0;
+  margin-top: 16px;
+  font-size: .94rem;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.db-statement :is(th,td) { padding: 10px 4px; font-weight: 500 }
+.db-statement th:first-child { text-align: left; width: 36%; padding-left: 12px }
+.db-statement :is(th,td):last-child { padding-right: 12px }
+.db-statement thead th,.db-statement tbody td:last-child { color: var(--muted); font-size: .85rem }
+.db-statement tbody :is(th,td) { border-top: 1px solid var(--line) }
+.db-statement tbody td:nth-child(2) { font-weight: 650 }
+.db-statement tfoot :is(th,td) { background: var(--pine); color: var(--on-pine); padding-block: 12px }
+.db-statement tfoot th { border-radius: 8px 0 0 8px }
+.db-statement tfoot td:last-child { border-radius: 0 8px 8px 0; font-size: .875rem }
+.db-statement tfoot td:nth-child(2) { font-size: 1.17rem; font-weight: 650; letter-spacing: -.02em }
+.db-statement p,.db-ratios,.db-stock p { margin-top: 12px }
+.db-ratios { gap: 4px 12px }
+.db-ratios b { margin-left: 4px; color: var(--ink); font-weight: 600 }
+.db-loss { color: var(--red) }
+
+.db-chart {
+  display: flex;
+  flex-direction: column;
+  padding-left: var(--db-pad);
+  border-left: 1px solid var(--line);
+}
+.db-chart p { margin: auto; padding: 28px 0 12px; text-align: center; text-wrap: balance }
+.db-plot {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  min-height: 152px;
+  position: relative;
+  margin: 32px 0 52px 72px;
+}
+.db-plot::before,.db-axis {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  pointer-events: none;
+}
+.db-plot::before {
+  content: "";
+  bottom: var(--zero);
+  border-bottom: 1px solid var(--muted);
+}
+.db-axis {
+  height: 0;
+  left: auto;
+  color: var(--muted);
+  text-align: right;
+  line-height: 0;
+  font-size: .8rem;
+  right: calc(100% + 8px);
+}
+.db-axis::after {
+  content: "";
+  position: absolute;
+  left: calc(100% + 8px);
+  width: 100%;
+  border-top: 1px dashed var(--line);
+}
+.db-plot button {
+  position: relative;
+  display: block;
+  min-width: 0;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+}
+.db-plot button:is(:hover,:focus-visible) { background: color-mix(in srgb, var(--pine) 8%, transparent) }
+.db-plot button span {
+  position: absolute;
+  inset: auto 0 -32px;
+  padding: 4px 0;
+  text-align: center;
+  font-size: .85rem;
+  text-transform: capitalize;
+}
+.db-plot button[aria-pressed=true] span {
+  font-weight: 700;
+  color: var(--pine);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.db-plot i { width: min(22px, 36%); position: absolute; border-radius: 3px }
+.db-revenue { right: 52%; background: var(--pine) }
+.db-profit { left: 52%; background: var(--red) }
+.db-plot.db-no-sales { flex: none; min-height: 44px; margin: 0 }
+.db-no-sales button span { position: static }
+.db-no-sales::before { display: none }
+.db-key { gap: 8px 16px; justify-content: flex-start; min-height: 24px }
+.db-key time { text-transform: capitalize; font-weight: 600; min-width: 2rem }
+.db-key b { font-weight: 600; color: var(--ink) }
+.db-key span::before {
+  display: inline-block;
+  content: "";
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--pine);
+  margin-right: 6px;
+}
+.db-key span:last-child::before { background: var(--red) }
+
+.db-details {
+  grid-column: 1/-1;
+  padding-top: 16px;
+  display: grid;
+  grid-template-columns: inherit;
+  align-items: start;
+  gap: var(--db-pad);
+  border-top: 1px solid var(--line);
+}
+.db-brands { min-width: 0 }
+.db-brands summary {
+  cursor: pointer;
+  min-height: 56px;
+  font-weight: 550;
+  list-style: none;
+  font-size: .94rem;
+}
+.db-brands summary::-webkit-details-marker { display: none }
+.db-brands[open] summary .icon { transform: rotate(180deg) }
+.db-brands summary:hover { color: var(--red) }
+.db-brands div { padding: 8px 0; border-top: 1px solid var(--line); content-visibility: auto }
+.db-brands div span { flex: 1; color: var(--ink); overflow-wrap: anywhere }
+.db-brands b { font-weight: 600; overflow-wrap: anywhere }
+.db-feature,.db-stages button,.db-more,.db-tasks button {
+  min-height: 44px;
+  padding: 4px 8px;
+  background: transparent;
+  border: 0;
+  color: var(--ink);
+  font-size: .9rem;
+  text-align: left;
+}
+.db-feature {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  gap: 12px;
+  min-width: 0;
+  width: 100%;
+}
+.db-details .db-feature { padding-left: var(--db-pad) }
+.db-feature img,.db-feature>.icon:first-child { border-radius: 6px; object-fit: cover }
+.db-feature>.icon:first-child { width: 40px; height: 48px; padding: 8px; background: var(--paper); color: var(--muted) }
+.db-feature small,.db-feature strong { display: block }
+.db-feature small { font-weight: 400; overflow-wrap: anywhere }
+.db-feature strong { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; font-weight: 600 }
+.db-feature b { color: var(--pine); font-size: 1rem; font-weight: 650; overflow-wrap: anywhere }
+:is(.db-feature,.db-tasks button,.db-stages button,.db-more)>.icon:last-child { width: 16px; color: var(--muted) }
+
+.db-tasks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-top: 16px;
+}
+.db-tasks button {
+  color: var(--red);
+  border: 1px solid color-mix(in srgb, var(--red) 28%, var(--paper));
+  background: color-mix(in srgb, var(--red) 5%, var(--paper));
+  padding-left: 12px;
+}
+.db-tasks b { font-weight: 700; margin-left: auto }
+.db-stock {
+  padding: var(--db-gap) var(--db-pad);
+  background: var(--tint);
+  margin-top: var(--db-gap);
+  border-radius: 16px;
+}
+.db-stock .db-heading span { margin-right: auto }
+.db-stock-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(310px, .9fr) minmax(0, 1fr);
+  gap: var(--db-pad);
+  align-items: center;
+  margin-top: 12px;
+}
+.db-stock dl,.db-stages {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0,1fr));
+  gap: 4px 12px;
+}
+.db-stock dt { color: var(--muted); font-size: .9rem }
+.db-stock dd { font-size: 1.45rem; font-weight: 600; letter-spacing: -.03em; overflow-wrap: anywhere }
+.db-stock-body p { margin: 0 }
+.db-stages button { font-size: .875rem; gap: 4px; padding-inline: 6px }
+.db-stages b { margin-left: auto; font-weight: 650 }
+.db-stages button:disabled { opacity: 1; color: var(--muted) }
+.db-stages button:disabled svg { visibility: hidden }
+.db-table-title { margin: 32px 0 12px }
+.db-more { color: var(--pine) }
+.db-more:hover { text-decoration: underline; text-underline-offset: 4px }
+:is(.db-tasks button,.db-feature,.db-stages button,.db-more):hover:not(:disabled) {
+  background: color-mix(in srgb, var(--pine) 9%, transparent);
+  color: var(--ink);
+}
+.acervo-dashboard :is(.db-heading,.db-book,.db-tasks,.db-stock,.db-empty) :focus-visible {
+  outline: 3px solid var(--red);
+  outline-offset: 2px;
+}
+
+.db-empty {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 8%;
+  padding: 6%;
+  background: var(--tint);
+  border-radius: 16px;
+}
+.db-empty p { margin: 16px 0 24px; max-width: 48ch; text-wrap: pretty }
+.db-buttons { justify-content: flex-start; gap: 8px }
+.db-buttons button { min-height: 44px }
+.db-buttons button:first-child { color: var(--on-pine); background: var(--pine); border-color: var(--pine) }
+.db-buttons button:first-child:hover { background: var(--ink) }
+.db-empty dt { display: flex; align-items: center; gap: 8px; font-weight: 600; color: var(--pine) }
+.db-empty dd { margin-top: 8px; font-size: .94rem; line-height: 1.5; color: var(--muted) }
+.db-empty dl>div+div { margin-top: 20px }
+
+@container dashboard (max-width: 1030px) {
+  .db-book,.db-stock { --db-pad: 20px }
+  .db-stock-body { grid-template-columns: 1fr minmax(300px,1fr); gap: 16px }
+  .db-stock-body>:last-child { grid-column: 1/-1; padding: 12px 0 0; border-top: 1px solid var(--line) }
+  .db-tasks { gap: 8px }
+  .db-tasks button { flex: 1 1 200px }
+  .db-statement :is(th,td) { padding-inline: 2px }
+  .db-statement th:first-child { padding-left: 8px }
+  .db-statement :is(th,td):last-child { padding-right: 8px }
+}
+@container dashboard (max-width: 825px) {
+  .db-title h1,.db-empty h1 { font-size: 3.25rem }
+  .db-book { grid-template-columns: minmax(0, 1fr) }
+  .db-chart { border: none; padding: 0 }
+  .db-details { grid-template-columns: minmax(0,1fr); gap: 8px; padding-top: 8px }
+  .db-details .db-feature { padding-inline: 0 }
+  .db-brands summary { min-height: 44px }
+  .db-tasks button { flex-basis: 150px }
+  .db-empty { grid-template-columns: minmax(0,1fr); gap: 32px }
+}
+@container dashboard (max-width: 640px) {
+  .db-stock-body { grid-template-columns: minmax(0, 1fr) }
+  .db-tasks { display: grid }
+  .db-tasks button { width: 100% }
+  .db-heading { gap: 8px }
+  .db-title,.db-stock { --db-gap: 16px }
+  .db-book,.db-stock { --db-pad: 16px }
+  .db-title h1 { font-size: 2.5rem }
+  .db-heading h2,.db-chart h2 { font-size: 1.95rem }
+  .db-month select { padding-inline: 10px 30px; background-position: right 8px center; font-size: .875rem }
+  .db-month .icon { display: none }
+  .db-plot { margin-left: 56px; min-height: 136px }
+  .db-axis,.db-plot button span { font-size: .75rem }
+  .db-key { gap: 8px 12px }
+  .db-key,.db-key b { font-size: .82rem }
+  .db-key span { display: grid; grid-template-columns: auto 1fr; align-items: center }
+  .db-key span b { grid-column: 2 }
+  .db-feature { gap: 8px }
+  .db-feature small { font-size: .81rem }
+  .db-table-title { margin-top: 20px }
+  .db-more { padding-inline: 0; gap: 4px; font-size: .85rem }
+}
+@container dashboard (max-width: 430px) {
+  .db-book,.db-stock { --db-pad: 12px; padding-block: 16px }
+  .db-statement table,.db-statement tfoot td:nth-child(2) { font-size: .85rem }
+  .db-statement thead th,.db-statement tbody td:last-child,.db-statement tfoot td:last-child { font-size: .79rem }
+  .db-statement th:first-child { width: 34% }
+  .db-stock dd { font-size: 1.25rem }
+  .db-stock dt,.db-ratios,.db-heading>span { font-size: .83rem }
+  .db-stock .db-heading span { width: 100%; order: 1 }
+  .db-stages { gap: 0 4px }
+  .db-stages button { padding-inline: 0 }
+  .db-empty { padding: 28px 20px }
+  .db-empty h1 { font-size: 2.65rem }
+  .db-buttons button { padding-inline: 10px }
+}
+@media (prefers-reduced-motion: reduce) {
+  .acervo-dashboard :is(.db-heading,.db-book,.db-stock,.db-tasks,.db-empty) button { transition: none }
+}

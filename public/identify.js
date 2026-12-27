@@ -4,13 +4,15 @@ const types=[
   ['Sapatos','Calçado',[630,502],/\b(sapatos|loafers)\b/i],
   ['Botas','Calçado',[514],/\b(botas|boots)\b/i],
   ['Sandálias','Calçado',[774],/\b(sandals|sandalias)\b/i],
-  ['Casaco','Vestuário',[568,869,617,501],/\b(jacket|parka|coat|casaco|blusao)\b/i],
+  ['Bata','Vestuário',[617],/\b(lab coat|bata de laboratorio)\b/i],
+  ['Capa','Vestuário',[501],/\b(cloak|capa de chuva)\b/i],
+  ['Casaco','Vestuário',[568,869],/\b(jacket|parka|coat|casaco|blusao|blazer|anorak)\b/i],
   ['Calças de ganga','Vestuário',[608],/\b(jeans|calcas de ganga|denim pants)\b/i],
   ['Calças','Vestuário',[],/\b(calcas|trousers|pants)\b/i],
-  ['T-shirt','Vestuário',[610],/\b(t[ -]?shirt|tee shirt)\b/i],
+  ['T-shirt','Vestuário',[],/\b(t[ -]?shirt|tee shirt)\b/i],
   ['Sweatshirt','Vestuário',[841],/\b(sweatshirt|hoodie)\b/i],
   ['Camisa','Vestuário',[],/\b(camisa|shirt)\b/i],
-  ['Camisola','Vestuário',[],/\b(camisola|jersey|pullover|sweater)\b/i],
+  ['Camisola','Vestuário',[610],/\b(camisola|jersey|pullover|sweater)\b/i],
   ['Vestido','Vestuário',[578],/\b(vestido|dress)\b/i],
   ['Cardigã','Vestuário',[474],/\bcardigan\b/i],
   ['Fato','Vestuário',[834]],['Saia','Vestuário',[655,689]],['Pijama','Vestuário',[697]],
@@ -20,7 +22,8 @@ const types=[
   ['Óculos de sol','Acessórios',[836,837],/\b(sunglasses|oculos de sol)\b/i],
   ['Relógio','Acessórios',[531],/\b(relogio|smartwatch)\b/i],
   ['Coluna Bluetooth','Áudio portátil',[],/\b(bluetooth speaker|caixa de som .*bluetooth|coluna bluetooth)\b/i],
-  ['Coluna de som','Áudio',[632,598],/\b(loudspeaker|speaker|lautsprecher|caixa de som)\b/i],
+  ['Sistema de cinema em casa','Áudio',[598],/\b(home theat(?:er|re)|home cinema)\b/i],
+  ['Coluna de som','Áudio',[632],/\b(loudspeaker|speaker|lautsprecher|caixa de som|coluna de som)\b/i],
   ['Auscultadores','Áudio',[],/\b(headphones|headset|auscultadores)\b/i],
   ['Auriculares','Áudio',[],/\b(earbuds|earphones|airpods|auriculares)\b/i],
   ['Telemóvel','Eletrónica',[487],/\b(iphone|smartphone|telemovel|galaxy s\d+)\b/i],
@@ -65,11 +68,13 @@ export function infer(readings,predictions=[],catalog=[]){
     const product=text.match(/\b(IPHONE \d{1,2}(?: PRO MAX| PRO| PLUS| MINI)?|GALAXY [AS]\d{2}(?: ULTRA| FE)?|AIRPODS(?: PRO| MAX)?(?: [234])?|AIR MAX \d{1,3}|AIR FORCE 1|STAN SMITH|SAMBA OG|WH-1000XM\d|GO ESSENTIAL(?: 2)?)\b/)?.[0];
     if(product){
       const family=[['IPHONE','Apple','iPhone'],['AIRPODS','Apple','AirPods'],['GALAXY','Samsung','Galaxy'],['AIR ','Nike','Air '],['SAMBA','Adidas','Samba'],['STAN','Adidas','Stan'],['WH-','Sony','WH-'],['GO ESSENTIAL','JBL','Go Essential']].find(([prefix])=>product.startsWith(prefix));
+      if(brand && plain(brand)!==plain(family[1]))return {source,fields:{}};
       brand=family[1];
       name=brand+' '+product.replace(family[0],family[2]);
       model||=product;
       if(brand==='JBL')type=types.find(t=>t[0]==='Coluna Bluetooth');
       if(brand==='Sony')type=types.find(t=>t[0]==='Auscultadores');
+      if(product.startsWith('GALAXY'))type=types.find(t=>t[0]==='Telemóvel');
     }
     if(!type&&visualType&&!product&&!/\b(HARMAN|BLUETOOTH|BARCODE|MADE IN CHINA)\b/.test(text)){
       type=visualType;source='Imagem'+(brand?' e etiqueta':'');

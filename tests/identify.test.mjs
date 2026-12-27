@@ -30,10 +30,15 @@ assert.deepEqual(alias.fields,{name:'Casaco',model:'ABC1234'});
 assert.deepEqual(infer([]).fields,{});
 assert.deepEqual(infer([],[{id:770,score:.2}]).fields,{});
 assert.equal(infer([],[{id:608,score:.9}]).fields.name,'Calças de ganga');
-assert.equal(infer([],[{id:610,score:.9}]).fields.name,'T-shirt');
+// MobileNet v1 uses zero-based ImageNet indices: jersey, lab coat, cloak, home theater.
+assert.equal(infer([],[{id:610,score:.9}]).fields.name,'Camisola');
 assert.equal(infer([{text:'CAMISOLA LÃ'}]).fields.name,'Camisola');
-assert.equal(infer([],[{id:617,score:.9}]).fields.name,'Casaco');
-assert.equal(infer([],[{id:598,score:.9}]).fields.name,'Coluna de som');
+assert.equal(infer([],[{id:617,score:.9}]).fields.name,'Bata');
+assert.equal(infer([],[{id:501,score:.9}]).fields.name,'Capa');
+assert.equal(infer([],[{id:598,score:.9}]).fields.name,'Sistema de cinema em casa');
+assert.equal(infer([],[{id:632,score:.9}]).fields.name,'Coluna de som');
+assert.equal(infer([{text:'Galaxy A55'}]).fields.category,'Eletrónica');
+assert.deepEqual(infer([{text:'SAMBA OG',brand:'Nike'}]).fields,{});
 assert.equal(infer([],[{id:457,score:.9}]).fields.name,'Gravata');
 const drafted={fields:{}};
 applyResult(drafted,infer([{text:'NIKE T-SHIRT\nCOLOR: BLACK',size:'M',brand:'Nike'}]));

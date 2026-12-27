@@ -32,7 +32,7 @@ const BUCKET = {
     return {objects:keys.map(k=>({key:prefix+k})),truncated:false};},
   delete(keys) {for (const k of [keys].flat()) for (const suffix of ['', '.json']) if(existsSync(file(k)+suffix)) unlinkSync(file(k)+suffix);}
 };
-const types={'.wasm':'application/wasm','.bin':'application/octet-stream','.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript','.webp':'image/webp','.woff2':'font/woff2','.svg':'image/svg+xml','.txt':'text/plain'};
+const types={'.webmanifest':'application/manifest+json','.png':'image/png','.wasm':'application/wasm','.bin':'application/octet-stream','.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript','.webp':'image/webp','.woff2':'font/woff2','.svg':'image/svg+xml','.txt':'text/plain'};
 const ASSETS={fetch(req) {
   const root=resolve('dist/client');
   const target=resolve(root,'.'+(new URL(req.url).pathname==='/'?'/index.html':new URL(req.url).pathname));

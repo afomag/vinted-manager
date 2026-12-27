@@ -15,15 +15,30 @@ export function dates(end,count=6){
   const [year,month]=end.split('-').map(Number);
   return Array.from({length:count},(_,i)=>new Date(Date.UTC(year,month-count+i,1)).toISOString().slice(0,7));
 }
+// ISO dates represent calendar days, independent of Lisbon's daylight saving time.
+function validDate(date){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return false;
+  const time=Date.parse(date);
+  return Number.isFinite(time)&&new Date(time).toISOString().slice(0,10)===date;
+}
+function ageDays(start,end){
+  if(!validDate(start)||!validDate(end)||start>end)return null;
+  return (Date.parse(end)-Date.parse(start))/86400000;
+}
+const sum=(rows,key)=>rows.reduce((v,i)=>v+(cents(i.fields[key])||0),0);
+const missing=(rows,key)=>rows.filter(i=>cents(i.fields[key])===null).length;
+function salesIn(items,month){
+  return items.filter(({fields:f})=>sold(f)&&f.soldOn?.slice(0,7)===month&&validDate(f.soldOn)&&cents(f.sale)!==null);
+}
+function totals(sales){
+  const revenue=sum(sales,'sale'),fees=sum(sales,'fees'),cost=sum(sales,'cost');
+  const missingCosts=missing(sales,'cost');
+  return {revenue,cost,fees,missingCosts,profit:missingCosts?null:revenue-cost-fees};
+}
 export function report(items,month){
   const stock=items.filter(i=>!sold(i.fields));
-  const sales=items.filter(({fields:f})=>sold(f)&&f.soldOn?.slice(0,7)===month&&cents(f.sale)!==null);
-  const sum=(rows,key)=>rows.reduce((v,i)=>v+(cents(i.fields[key])||0),0);
-  const missing=(rows,key)=>rows.filter(i=>cents(i.fields[key])===null).length;
-  const revenue=sum(sales,'sale'),fees=sum(sales,'fees'),cost=sum(sales,'cost');
-  const profit=missing(sales,'cost')?null:revenue-cost-fees;
-  const durations=sales.filter(i=>i.fields.boughtOn&&i.fields.boughtOn<=i.fields.soldOn).map(({fields:f})=>
-    (Date.parse(f.soldOn)-Date.parse(f.boughtOn))/86400000).filter(Number.isFinite);
+  const sales=salesIn(items,month);
+  const durations=sales.map(({fields:f})=>ageDays(f.boughtOn,f.soldOn)).filter(n=>n!==null);
   const brands=new Map();
   for(const {fields:f} of sales){
     const brand=f.brand?.trim()||'Sem marca',key=brand.toLocaleLowerCase('pt-PT');
@@ -32,21 +47,45 @@ export function report(items,month){
     row.profit=net(f)===null||row.profit===null?null:row.profit+net(f);
     brands.set(key,row);
   }
-  return {stock,sales,revenue,cost,fees,profit,days:durations.length?Math.round(durations.reduce((a,b)=>a+b,0)/durations.length):null,
+  return {stock,sales,...totals(sales),days:durations.length?Math.round(durations.reduce((a,b)=>a+b,0)/durations.length):null,
     brands:[...brands.values()].sort((a,b)=>(b.profit??-Infinity)-(a.profit??-Infinity)),
-    missingCosts:missing(sales,'cost'),capital:sum(stock,'cost'),asking:sum(stock,'price'),
+    capital:sum(stock,'cost'),asking:sum(stock,'price'),
     missingCapital:missing(stock,'cost'),missingPrice:missing(stock,'price')};
 }
-export function alerts(items,month){
-  const stock=items.filter(i=>!sold(i.fields));
-  const old=stock.filter(({fields:f})=>{
-    if(!f.boughtOn)return false;
-    const days=(Date.parse(today())-Date.parse(f.boughtOn))/86400000;
-    return Number.isFinite(days)&&days>=30;
-  });
+function notices(stock,sales,asOf){
+  const old=stock.filter(({fields:f})=>ageDays(f.boughtOn,asOf)>=30);
   const unpriced=stock.filter(({fields:f})=>stage(f)==='Anunciado'&&cents(f.price)===null);
-  const missing=items.filter(({fields:f})=>sold(f)&&f.soldOn?.slice(0,7)===month&&cents(f.sale)!==null&&cents(f.cost)===null);
+  const missing=sales.filter(({fields:f})=>cents(f.cost)===null);
   return {old,unpriced,missing};
+}
+export function alerts(items,month,asOf=today()){
+  return notices(items.filter(i=>!sold(i.fields)),salesIn(items,month),asOf);
+}
+export function overview(items,month,asOf=today()){
+  const current=report(items,month);
+  const history=dates(month).map(key=>{
+    const sales=key===month?current.sales:salesIn(items,key);
+    return {month:key,count:sales.length,...totals(sales)};
+  });
+  const previous=history.at(-2);
+  const change={
+    revenue:current.revenue-previous.revenue,
+    cost:current.missingCosts||previous.missingCosts?null:current.cost-previous.cost,
+    fees:current.fees-previous.fees,
+    profit:current.profit===null||previous.profit===null?null:current.profit-previous.profit
+  };
+  let bestMargin=null,oldest=null;
+  for(const item of current.sales){
+    const profit=net(item.fields),sale=cents(item.fields.sale);
+    if(profit===null||!sale)continue;
+    const margin=profit/sale;
+    if(!bestMargin||margin>bestMargin.margin)bestMargin={item,margin};
+  }
+  for(const item of current.stock){
+    const days=ageDays(item.fields.boughtOn,asOf);
+    if(days!==null&&(!oldest||days>oldest.days))oldest={item,days};
+  }
+  return {current,history,change,bestMargin,oldest,alerts:notices(current.stock,current.sales,asOf)};
 }
 function csvCell(value){
   const text=String(value??'');

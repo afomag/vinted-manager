@@ -1,6 +1,7 @@
 import {recognizeBatch} from './scan.js';
 import {applyResult} from './identify.js';
-import {dashboard,inventoryView,manage} from './business.js';
+import {inventoryView,manage} from './business.js';
+import {dashboard} from './dashboard.js';
 import {logChanges,net,sold,salesCsv} from './finance.js';
 import {studio,included} from './studio.js';
 import { $, $$, icon, button, iconButton, escape as esc, euro, field, select, dialog, toast, api, copy, download } from './ui.js';
@@ -28,6 +29,21 @@ let uploading=false;
 let holdUploads=Promise.resolve();
 let releaseUploads=()=>{};
 const scans=new WeakMap();
+const qualityByItem=new WeakMap();
+function photoWarnings(item){
+  const quality=qualityByItem.get(item);
+  if(!quality)return '';
+  const first=new Map(), soft=[],duplicates=[];
+  item.photos.forEach((id,index)=>{
+    const details=quality.get(id);
+    if(!details)return;
+    if(details.soft)soft.push(index+1);
+    if(first.has(details.hash))duplicates.push(`${index+1} igual à ${first.get(details.hash)}`);
+    else first.set(details.hash,index+1);
+  });
+  return [duplicates.length?'Fotos repetidas: '+duplicates.join('; ')+'.':'',
+    soft.length?'Confirma a nitidez: '+(soft.length===1?'foto ':'fotos ')+soft.join(', ')+'.':''].filter(Boolean).join(' ');
+}
 const labels={name:'Produto',brand:'Marca',model:'Referência',category:'Categoria',size:'Tamanho',material:'Material',color:'Cor'};
 function scanPanel(item){
   const area=$('#scanPanel');
@@ -36,9 +52,11 @@ function scanPanel(item){
   if(!item.photos.length){area.replaceChildren();return;}
   const title=job?.running?job.label:job?.title||'Reconhecimento automático';
   const detail=job?.running?'A análise é feita neste dispositivo. Podes continuar a editar.':job?.detail||'Adiciona uma foto nítida da etiqueta ou da embalagem.';
+  const warnings=photoWarnings(item);
   area.innerHTML='<div class="scanBox"><div class="scanRow">'+icon(job?.done?'circle-check':'scan-line')+'<strong>'+esc(title)+'</strong>'+
     (job?.running?button('stopScan','Parar','','ghost'):button('rescan','Analisar fotos','scan-text','ghost'))+
-    '</div><p>'+esc(detail)+'</p>'+(job?.running?'<progress max="1" value="'+job.value+'"></progress>':'')+
+    '</div><p>'+esc(detail)+'</p>'+(warnings?'<p class="warn">'+esc(warnings)+'</p>':'')+
+    (job?.running?'<progress aria-label="Progresso da análise" max="1" value="'+job.value+'"></progress>':'')+
     (job?.done&&item.draft&&!blocked(item)?button('draftJump','Ver rascunho','file-text','link'):'')+'</div>';
 }
 async function scan(item,photos){
@@ -49,18 +67,24 @@ async function scan(item,photos){
   const active=()=>scans.get(item)===job&&job.running&&pieces.includes(item)&&photos.every(p=>item.photos.includes(p.id));
   const progress=(label,value)=>{job.label=label;job.value=value;scanPanel(item);};
   try{
-    const files=[];
+    const files=[],ids=[];
     for(const entry of photos){
       if(!active())return;
       if(entry.blob)files.push(entry.blob);
       else {
         const response=await fetch(photoUrl(item,entry.id));
-        if(response.ok)files.push(await response.blob());
+        if(!response.ok)continue;
+        files.push(await response.blob());
       }
+      ids.push(entry.id);
     }
     if(!files.length)throw Error('Fotos indisponíveis');
     const catalog=pieces.filter(i=>i!==item&&!blocked(i)).map(i=>i.fields);
-    const result=await recognizeBatch(files,catalog,progress,active);
+    const quality=qualityByItem.get(item)||new Map();
+    qualityByItem.set(item,quality);
+    const result=await recognizeBatch(files,catalog,progress,active,(index,details)=>{
+      if(active())quality.set(ids[index],details);
+    });
     if(!active()||!result)return;
     const {changed,conflict}=applyResult(item,result,job.touched);
     if(item.autoText&&item.draft&&(item.draft.title!==item.autoText.title||item.draft.description!==item.autoText.description))delete item.autoText;
@@ -164,8 +188,8 @@ window.addEventListener('beforeunload',event=>{
 document.addEventListener('visibilitychange',()=>{if(document.hidden)flush();});
 function hero(){
   return '<section class="hero" id="drop">'+
-    '<div class="copy"><h1>Nova <em>peça</em></h1><p>Carrega as fotos da peça e da etiqueta. O Acervo identifica o artigo e prepara o rascunho.</p>'+
-    '<div class="actions">'+button('upload','Adicionar fotos','image-plus','dark')+button('startPrice','Ver preços primeiro','','ghost')+'</div></div>'+
+    '<div class="copy"><h1>Nova peça</h1><p>Começa pela peça inteira e junta uma foto da etiqueta. A análise corre no teu dispositivo.</p>'+
+    '<div class="actions">'+button('upload','Adicionar fotos','image-plus','dark')+button('camera','Fotografar','camera')+button('startPrice','Ver preços primeiro','','link')+'</div></div>'+
     '<div class="stack" aria-hidden="true"><img src="/img/jeans.webp" alt=""><img src="/img/shoes.webp" alt=""><img src="/img/jacket.webp" alt=""></div></section>';
 }
 function exampleSection(){
@@ -186,17 +210,17 @@ function wireDrop(){
   area.ondragleave=()=>area.classList.remove('drop');
   area.ondrop=e=>{e.preventDefault();area.classList.remove('drop');addPhotos([...e.dataTransfer.files]);};
 }
-function present(item){
+function present(item,restore){
   if(!item?.draft||blocked(item))return openEditor(item);
   ensureChecks(item);
   current=item;
   navActive('inicio');
   const hash='#anuncio/'+item.id;
   if(location.hash!==hash)history[location.hash==='#inicio'||!location.hash?'replaceState':'pushState'](null,'',hash);
-  studio(item,{root,src:id=>photoUrl(item,id),change,save,edit:()=>openEditor(item),blocked,showSave,compare:async()=>{await flush();prices(item);}});
+  studio(item,{root,src:id=>photoUrl(item,id),change,save,edit:()=>openEditor(item),blocked,showSave,
+    restore,compare:(tab,picked)=>compareItem(item,{tab,picked})});
 }
 function home(){
-  if(pieces[0]?.draft&&!blocked(pieces[0]))return present(pieces[0]);
   root.innerHTML=hero()+(pieces.length?'<section class="section"><div class="spread"><h2>Peças recentes</h2><a class="link" href="#inventario">Ver inventário</a></div><div class="tiles">'+pieces.slice(0,4).map(card).join('')+'</div></section>':exampleSection());
   wireDrop();
 }
@@ -239,6 +263,7 @@ function openEditor(item){
     scans.get(item)?.touched.add(e.target.name);
     f[e.target.name]=e.target.value;
     if(e.target.name==='name')$('#heading').textContent=f.name||'Nova peça';
+    if(e.target.name==='price'&&item.checks?.[2])item.checks[2].done=false;
     if(['name','brand','size'].includes(e.target.name)) delete item.query;
     if(!['price','cost'].includes(e.target.name)&&item.draft){
       if(item.autoText&&!item.stale&&!item.reviewed&&!blocked(item)&&f.name?.trim()){
@@ -269,17 +294,27 @@ function summary(){
 function renderGallery(){
   const item=current;
   const gallery=$('#gallery');
+  const active=gallery.contains(document.activeElement)?document.activeElement.dataset:null;
+  const scroll=$('.thumbs',gallery)?.scrollLeft||0;
   const src=id=>photoUrl(item,id);
   const isCover=selected===item.cover;
   gallery.innerHTML=selected?
     '<div class="feature"><img src="'+src(selected)+'" alt="Foto selecionada">'+(isCover?'<span class="stamp">'+icon('star')+' Capa</span>':'')+iconButton('zoom','Ver fotografia','maximize-2')+'</div>'+
-    '<div class="thumbs">'+item.photos.map((id,i)=>'<button type="button" class="'+(id===selected?'selected':'')+'" data-photo="'+id+'" aria-label="Foto '+(i+1)+'"><img alt="" src="'+src(id)+'"></button>').join('')+
+    '<div class="thumbs">'+item.photos.map((id,i)=>'<button type="button" aria-pressed="'+(id===selected)+'" class="'+(id===selected?'selected':'')+'" data-photo="'+id+'" aria-label="Foto '+(i+1)+'"><img alt="" src="'+src(id)+'"></button>').join('')+
     (!item.example?iconButton('upload','Adicionar fotos','plus'):'')+'</div>'+
     (item.example?'<p class="note">Exemplo com imagem ilustrativa e dados de demonstração. As alterações são temporárias.</p>':
       '<div class="actions">'+(!isCover?button('cover','Usar como capa','star'):'')+iconButton('moveLeft','Mover foto para a esquerda','chevron-left')+iconButton('moveRight','Mover foto para a direita','chevron-right')+button('ocr','Ler etiqueta','scan-text')+iconButton('camera','Fotografar','camera')+iconButton('downloadPhoto','Descarregar foto','download')+iconButton('removePhoto','Retirar foto','trash-2')+'</div>'+
       '<p class="small" style="margin-top:10px">Seleciona a foto da etiqueta para ler a marca, o tamanho e o material.</p>'):
     '<div class="feature" id="drop"><div class="empty">'+icon('images','large')+'<h2>Fotografias</h2><p>Começa pela peça inteira e junta uma foto da etiqueta. O Acervo prepara a ficha e o anúncio automaticamente.</p><div class="actions">'+button('upload','Adicionar fotos','image-plus','dark')+button('camera','Fotografar','camera')+'</div></div></div>';
   if(item.example==='jacket')gallery.insertAdjacentHTML('beforeend','<p class="note">Os dois preços são de anúncios consultados em 27/12/2026. A disponibilidade e o preço podem mudar.</p>');
+  if(selected){
+    $('.thumbs',gallery).scrollLeft=scroll;
+    if(active){
+      const target=active.photo?$('.selected',gallery):$(`[data-act="${active.act}"]`,gallery);
+      (target||$('.selected',gallery))?.focus({preventScroll:true});
+      $('.selected',gallery)?.scrollIntoView({block:'nearest',inline:'nearest'});
+    }
+  }
   wireDrop();
 }
 function renderDraft(){
@@ -329,17 +364,29 @@ async function generate(force=false){
   if(current!==item||!$('#draft'))return;
   renderDraft();
   $('[data-act=generate]').innerHTML=icon('refresh-cw')+'Atualizar rascunho';
-  $('#draft').scrollIntoView({behavior:'smooth'});
+  $('#draft').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+}
+function compareItem(item,view){
+  history.replaceState({returnTo:{...view,id:item.id,y:scrollY}},'',location.href);
+  history.pushState({fromItem:true},'','#precos/'+item.id);
+  navActive('precos');
+  prices(item);
+}
+function returnToItem(item){
+  if(history.state?.fromItem)history.back();
+  else openEditor(item);
 }
 function prices(item){
   root.innerHTML=(item.id?'<div class="topline">'+button('backEditor','Voltar à peça','chevron-left','ghost')+'</div>':'')+
-    '<h1>Comparar <em>preços</em></h1>'+pricesView(item,config);
+    '<h1>Comparar preços</h1>'+pricesView(item,config);
   wireMarket(item,()=>{if(item.id)change(item);},value=>{
     const chosen=item.id?item:{...fresh(),fields:{...item.fields,name:item.query||''},comparables:[...item.comparables]};
+    if(Number(chosen.fields.price)!==value&&chosen.checks?.[2])chosen.checks[2].done=false;
     chosen.fields.price=value.toFixed(2);
     chosen.reviewed=false;
     if(!item.id)priceOnly={fields:{},comparables:[]};
-    save(chosen);openEditor(chosen);
+    save(chosen);
+    if(item.id)returnToItem(chosen);else openEditor(chosen);
   },config,pieces);
   window.scrollTo(0,0);
 }
@@ -359,19 +406,31 @@ function navActive(page){
 async function route(){
   await flush();
   const [page,id]=location.hash.slice(1).split('/');
+  const restore=history.state?.returnTo;
   navActive(!page?'painel':['painel','inventario','precos'].includes(page)?page:'inicio');
   const previous=current;
   current=null;
   pieces.sort((a,b)=>b.updated.localeCompare(a.updated));
   if(!page||page==='painel')dashboard(pieces,business);
   else if(page==='inventario')inventory();
-  else if(page==='precos')prices(priceOnly);
+  else if(page==='precos'){
+    if(id)current=pieces.find(item=>item.id===id)||(previous?.id===id?previous:null);
+    if(current&&blocked(current))return openEditor(current);
+    prices(current||priceOnly);
+  }
+  else if(page==='exemplo'&&previous?.example===id)openEditor(previous);
   else if(page==='exemplo')demo(id);
-  else if(page==='anuncio'&&pieces.some(item=>item.id===id))present(pieces.find(item=>item.id===id));
+  else if(page==='anuncio'&&pieces.some(item=>item.id===id))present(pieces.find(item=>item.id===id),restore);
   else if(page==='peca') openEditor(pieces.find(item=>item.id===id)||(previous?.id===id?previous:fresh()));
   else home();
   if(savedError)root.insertAdjacentHTML('afterbegin','<div class="warn">'+esc(savedError)+' '+button('reload','Voltar a ligar')+'</div>');
-  window.scrollTo(0,0);
+  if(restore&&restore.id===current?.id){
+    if(restore.picked&&$('#gallery')&&current.photos.includes(restore.picked)){
+      selected=restore.picked;renderGallery();
+    }
+    $('[data-act=study],[data-act=prices]')?.focus({preventScroll:true});
+    window.scrollTo(0,restore.y);
+  }else window.scrollTo(0,0);
 }
 async function addPhotos(files){
   if(!files.length||uploading)return;
@@ -457,25 +516,29 @@ async function action(key){
     case 'upload':$('#files').click();break;
     case 'camera':$('#camera').click();break;
 
-    case 'cover':if(!included(item).includes(selected))return toast('A foto é privada.');item.reviewed=false;item.cover=selected;save(item);renderGallery();break;
+    case 'cover':if(!included(item).includes(selected))return toast('A foto é privada.');item.reviewed=false;item.cover=selected;save(item);renderGallery();renderDraft();break;
     case 'moveLeft':case 'moveRight':{
       const next=moveVisiblePhoto(item.photos,selected,key==='moveLeft'?-1:1,item.alternative);
       if(next.join()===item.photos.join())return;
-      item.photos=next;item.reviewed=false;save(item);renderGallery();break;
+      item.photos=next;item.reviewed=false;save(item);renderGallery();scanPanel(item);renderDraft();break;
     }
     case 'zoom':dialog('Fotografia','<img alt="Foto selecionada" src="'+photoUrl(item,selected)+'">');break;
-    case 'draftJump':$('#draft').scrollIntoView({behavior:'smooth'});break;
+    case 'draftJump':$('#draft').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});break;
     case 'stopScan':stopScan(item);break;
     case 'rescan':void scan(item,item.photos.filter(id=>id!==item.alternative).map(id=>({id})));break;
     case 'removePhoto':
+      dialog('Retirar fotografia?','<p>Esta fotografia será removida da ficha e do ZIP.</p><div class="actions">'+button('close','Cancelar')+button('confirmPhoto','Retirar fotografia','trash-2','accent')+'</div>');
+      break;
+    case 'confirmPhoto':
+      d.close();
       stopScan(item);
       item.photos=item.photos.filter(id=>id!==selected);
       if(selected===item.cover)item.cover=included(item)[0]||null;
       if(selected===item.original)delete item.original;
       if(selected===item.alternative)delete item.alternative;
       item.reviewed=false;
-      selected=item.cover;
-      save(item);renderGallery();scanPanel(item);break;
+      selected=item.cover||item.photos[0];
+      save(item);renderGallery();scanPanel(item);renderDraft();break;
     case 'downloadPhoto':{
       const response=await fetch(photoUrl(item,selected));
       if(!response.ok)throw new Error('Foto indisponível.');
@@ -483,13 +546,15 @@ async function action(key){
       download(blob,named(item)+'.'+blob.type.split('/')[1]);break;
     }
     case 'ocr':await labelScan();break;
-    case 'prices':if(!blocked(item)){await flush();prices(item);}break;
-    case 'backEditor':openEditor(item);break;
+    case 'prices':if(!blocked(item))compareItem(item,{picked:selected});break;
+    case 'backEditor':returnToItem(item);break;
     case 'generate':await generate();break;
     case 'replace':d.close();await generate(true);break;
     case 'review':
       if(blocked(item))return;
-      if(reviewPending(item))return toast('Abre o anúncio e conclui a revisão.');
+      if(item.reviewed){item.reviewed=false;save(item);renderDraft();break;}
+      if(reviewPending(item)){present(item,{tab:'review'});return;}
+      if(!included(item).length||!(Number(item.fields.price)>0))return toast('Adiciona uma foto e define o preço da peça.');
       if(item.stale)return toast('Atualiza o rascunho depois de alterares a ficha.');
       if(!item.draft.title.trim()||!item.draft.description.trim())return toast('Completa o título e a descrição.');
       item.reviewed=!item.reviewed;save(item);renderDraft();break;
@@ -540,6 +605,7 @@ for(const input of [$('#files'),$('#camera')])input.onchange=()=>{
 $('#info').onclick=help;
 $('#dialog').addEventListener('close',()=>{if(!$('#dialog').open)$('#dialog').replaceChildren();});
 window.addEventListener('hashchange',route);
+history.scrollRestoration='manual';
 $('#privacy').innerHTML=icon('lock-keyhole')+(local?'Inventário local':'Espaço privado');
 async function load(){
   try{
