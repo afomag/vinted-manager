@@ -1,1 +1,17 @@
-# vinted-manager
+# Acervo
+
+Estúdio privado para preparar anúncios de roupa em segunda mão. O utilizador guarda várias fotos por peça, escolhe a capa, lê etiquetas, regista defeitos, compara preços pedidos e revê o texto do anúncio. A leitura de texto usa o Tesseract no navegador. A Vinted recebe a pesquisa quando o utilizador abre o respetivo link. Não há publicação automática.
+
+## Desenvolvimento local
+
+Com Node.js 22.13 ou superior e npm, executa `npm ci`, `npm test`, `npm run build` e `npm run dev`. Abre [o estúdio local](http://127.0.0.1:8766/). Volta a executar o build depois de editar os ficheiros. A pré-visualização funciona apenas na interface local e usa SQLite e ficheiros em `data/`. Não exposes este servidor na rede. Para mover registos entre instalações, usa a exportação e a importação em Inventário. As cópias JSON incluem fotos.
+
+## Alojamento
+
+A versão privada usa a identidade autenticada pelo Sites, a base D1 e o armazenamento R2. Mantém o acesso reservado ao proprietário. Para atualizar, testa o commit, gera o build e publica uma versão privada no projeto Sites existente. A ligação a um segundo repositório GitHub serve para histórico e revisão do código. As atualizações do site exigem publicação no Sites.
+
+O campo opcional de segredo de servidor `BRAVE_SEARCH_API_KEY` ativa a consulta de resultados públicos indexados pela Brave. Só os termos pesquisados são enviados à API. É preciso uma conta com acesso à pesquisa na web. A cobertura, a disponibilidade e a atualidade dos preços dependem do índice. Confirma os links e remove comparáveis inadequados. A importação de capturas ou texto e a estimativa por preço de loja funcionam sem chave. A mediana usa todos os anúncios retidos, incluindo os de menor semelhança. O intervalo pelo preço original segue a [orientação da Vinted](https://www.vinted.pt/help/360/376-definir-o-preco-do-artigo).
+
+## Histórico
+
+O protótipo original usava IndexedDB. A versão atual mantém os dados da aplicação fora do Git. O servidor de pré-visualização lê a pasta compilada. Os testes usam uma base temporária independente. As imagens ilustrativas são privadas. A cópia pública gera ilustrações vetoriais durante o build. A configuração de alojamento fica no repositório privado.

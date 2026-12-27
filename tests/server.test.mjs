@@ -1,0 +1,79 @@
+import worker from '../server/worker.js';
+import { readFileSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import { DatabaseSync } from 'node:sqlite';
+import assert from 'node:assert/strict';
+
+const db = new DatabaseSync(':memory:');
+db.exec(readFileSync('drizzle/0000_items.sql', 'utf8'));
+const DB = {
+  prepare(sql) {
+    const stmt = db.prepare(sql);
+    return { bind(...args) {return {
+      first: () => stmt.get(...args),
+      all: () => ({results:stmt.all(...args)}),
+      run: () => ({ meta: stmt.run(...args) }),
+    }} };
+  }
+};
+const files = new Map();
+const BUCKET = {
+  put(key, bytes, attrs) {
+    if (files.has(key) && attrs.onlyIf.etagDoesNotMatch === '*') return null;
+    files.set(key, {key, body:bytes, ...attrs});
+    return files.get(key);
+  },
+  list({prefix}) { return {objects:Array.from(files.values()).filter(f=>f.key.startsWith(prefix)),truncated:false}; },
+  delete(keys) {
+    for (const key of [keys].flat()) files.delete(key);
+  },
+  get(key) { return files.get(key); },
+  head(key) { return files.get(key); }
+};
+const origin = 'https://owner.site';
+const ASSETS = {fetch: async () => new Response('asset')};
+const api = async (method,resource,owner='owner',body,site = origin) => {
+  const headers = {origin:site};
+  if (owner) headers['oai-authenticated-user-id']=owner;
+  if (body && !(body instanceof Uint8Array)) {
+    body=JSON.stringify(body);
+    headers['content-type']='application/json';
+  } else if (body) headers['content-type']='image/png';
+  return worker.fetch(new Request(origin+resource, { method, headers, body }), {DB,BUCKET,ASSETS});
+};
+const id=randomUUID(), photo=randomUUID();
+const path='/api/items/'+id, url='/api/photos/'+id+'/'+photo;
+const image=new Uint8Array([137,80,78,71,13,10,26,10,0,0,0,1]);
+const item={ id, photos:[photo], cover:photo, revision:0, test:'Descrição' };
+assert.equal((await api('GET','/api/items',null)).status,401);
+assert.equal((await api('PUT',path,'owner',item,'https://different.site')).status,403);
+assert.equal((await api('PUT',path,'owner',item)).status,422);
+assert.equal((await api('PUT',url,'owner',new Uint8Array(9*1024*1024))).status,413);
+assert.equal((await api('PUT',url,'owner',new Uint8Array(20))).status,415);
+assert.equal((await api('PUT',url,'owner',image)).status,200);
+assert.equal((await api('PUT',url,'owner',image)).status,200);
+assert.equal((await api('PUT',url,'owner',new Uint8Array([...image,1]))).status,409);
+for (const user of ['owner','other']) {
+  if (user === 'other') assert.equal((await api('PUT',url,user,image)).status,200);
+  const created = await api('PUT',path,user,item);
+  assert.equal(created.status,200);
+  const result = await created.json();
+  assert.equal(result.test,item.test);
+  assert.equal(result.revision,1);
+  assert.equal((await api('PUT',path,user,item)).status,409);
+  assert.equal((await (await api('PUT',path,user,result)).json()).revision,2);
+  assert.equal((await api('PUT',path,user,result)).status,409);
+  assert.equal((await api('DELETE',path+'?revision=1',user)).status,409);
+  assert.equal((await api('GET',url,user)).status,200);
+  assert.equal((await (await api('GET','/api/items',user)).json()).length,1);
+}
+assert.equal((await api('GET',url,'third')).status,404);
+assert.equal((await api('DELETE',path+'?revision=2','owner')).status,200);
+assert.equal((await api('DELETE',path+'?revision=2','owner')).status,200);
+assert.equal((await api('GET',url,'owner')).status,404);
+assert.equal((await api('GET',url,'other')).status,200);
+assert.equal((await (await api('GET','/api/items','owner')).json()).length,0);
+assert.equal((await (await api('GET','/api/items','other')).json()).length,1);
+assert.equal((await api('PUT',url,'owner',image)).status,404);
+assert.equal((await api('GET','/')).status,200);
+console.log('PASS: D1 SQLite + R2 in-memory, upload, MIME and size, isolation, revisions, sessions, origin, delete/retry, assets.');
