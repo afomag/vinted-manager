@@ -2,7 +2,7 @@ import { $, $$, icon, button, iconButton, escape, euro, field, select, toast, ap
 import { market, searchUrl, parseListings, flagged, previousSets } from './engine.js';
 import { readText } from './photos.js';
 export const conditions=['Novo com etiqueta','Novo sem etiqueta','Muito bom','Bom','Satisfatório'];
-export const conditionSelect=value=>select('condition','Estado',value,[['','Escolher estado'],...conditions.map(c=>[c,c])]);
+export const conditionSelect=value=>select('condition','Estado',value,[['','Escolher estado'],['Selada','Selada'],...conditions.map(c=>[c,c])]);
 export function estimate(fields,comparables) {
   const info=market(fields,comparables);
   if(info.count) return {...info,source:'Anúncios'};

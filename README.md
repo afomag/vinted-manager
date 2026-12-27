@@ -1,6 +1,6 @@
 # Acervo
 
-Estúdio privado para preparar anúncios de roupa em segunda mão. O utilizador guarda várias fotos por peça, escolhe a capa, lê etiquetas, regista defeitos, compara preços pedidos e revê o texto do anúncio. A leitura de texto usa o Tesseract no navegador. A Vinted recebe a pesquisa quando o utilizador abre o respetivo link. Não há publicação automática.
+Estúdio privado para preparar anúncios de artigos em segunda mão. O utilizador guarda várias fotos por peça, escolhe a capa, lê etiquetas, regista defeitos, compara preços pedidos e revê o texto do anúncio. A leitura de texto usa o Tesseract no navegador. A Vinted recebe a pesquisa quando o utilizador abre o respetivo link. Não há publicação automática.
 
 ## Desenvolvimento local
 
@@ -15,3 +15,9 @@ O campo opcional de segredo de servidor `BRAVE_SEARCH_API_KEY` ativa a consulta 
 ## Histórico
 
 O protótipo original usava IndexedDB. A versão atual mantém os dados da aplicação fora do Git. O servidor de pré-visualização lê a pasta compilada. Os testes usam uma base temporária independente. As imagens ilustrativas são privadas. A cópia pública gera ilustrações vetoriais durante o build. A configuração de alojamento fica no repositório privado.
+
+## Preparação de anúncios
+
+O estúdio permite editar e copiar o texto, rever preços e descarregar um ZIP com a capa em primeiro lugar. Os ficheiros privados ficam fora da seleção. Cada exportação é montada em memória no navegador. A fotografia original deve representar o artigo à venda. Guarda as variantes geradas apenas para comparação privada.
+
+O serviço opcional de entrega inicial admite apenas a criação de uma ficha num espaço separado. Requer as variáveis secretas ACERVO_DROP_ID, ACERVO_DROP_OWNER e ACERVO_DROP_SECRET no servidor, além do controlo de acesso do alojamento privado. A gravação fecha após a criação da ficha. Só a conta do destinatário pode consultar e editar a entrega. Preserva o identificador e o destinatário entre versões. A exportação e a importação de inventário permitem migrar a ficha.

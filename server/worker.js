@@ -62,7 +62,7 @@ async function missingPhoto(bucket, prefix, ids) {
   return true;
 }
 
-async function putItem(request, env, owner, id, type) {
+async function putItem(request, env, owner, id, type, createOnly) {
   if (type !== 'application/json') return error('Envia a peça em JSON.', 415);
   const bytes = await readBytes(request, MAX_ITEM_BYTES);
   if (!bytes) return error('Os dados da peça excedem 128 KiB.', 413);
@@ -79,6 +79,7 @@ async function putItem(request, env, owner, id, type) {
       item.revision >= Number.MAX_SAFE_INTEGER) {
     return error('Identificador, fotografias ou revisão inválidos.', 400);
   }
+  if (createOnly && item.revision !== 0) return conflict();
   item.cover ??= item.photos[0] ?? null;
   if (item.cover !== null && !item.photos.includes(item.cover)) {
     return error('A capa tem de pertencer à peça.', 400);
@@ -172,7 +173,17 @@ export default {
     const path = url.pathname;
     if (!path.startsWith('/api/')) return env.ASSETS.fetch(request);
     const owner = request.headers.get('oai-authenticated-user-id')?.trim();
-    if (!owner) return error('Inicia sessão para aceder ao inventário.', 401);
+    // A private delivery can be created once. Its service key never grants
+    // access to a signed-in user's records or existing pictures.
+    const delivery = env.ACERVO_DROP_ID;
+    const valid = UUID.test(delivery) && Boolean(env.ACERVO_DROP_OWNER);
+    const recipient = valid && owner && request.headers.get('oai-authenticated-user-email')
+      ?.toLowerCase() === env.ACERVO_DROP_OWNER.trim().toLowerCase();
+    const inbox = 'delivery:' + delivery;
+    const incoming = !owner && valid && request.method === 'PUT' &&
+      env.ACERVO_DROP_SECRET && request.headers.get('X-Acervo-Delivery') === env.ACERVO_DROP_SECRET &&
+      path.split('/')[3] === delivery && /^\/api\/(items|photos)\//.test(path);
+    if (!owner && !incoming) return error('Inicia sessão para aceder ao inventário.', 401);
     const method = request.method;
     if (method !== 'GET' && request.headers.get('Origin') !== url.origin) {
       return error('Origem não autorizada.', 403);
@@ -186,18 +197,20 @@ export default {
       }
       if (path === '/api/items' && method === 'GET') {
         const { results } = await env.DB.prepare(
-          'SELECT data FROM items WHERE owner = ? AND data IS NOT NULL ORDER BY updated DESC, id'
-        ).bind(owner).all();
+          'SELECT data FROM items WHERE (owner = ? OR (owner = ? AND id = ?)) AND data IS NOT NULL ORDER BY updated DESC, id'
+        ).bind(owner, recipient ? inbox : owner, delivery || '').all();
         return json(results.map(row => JSON.parse(row.data)));
       }
       const [, , resource, id, photo, tail] = path.split('/');
       if (!id || !UUID.test(id) || tail !== undefined) return error('Endereço inválido.', 404);
+      const scope = incoming || (recipient && id === delivery) ? inbox : owner;
+      if (incoming && await env.DB.prepare('SELECT 1 FROM items WHERE owner = ? AND id = ?').bind(scope, id).first()) return conflict();
       if (resource === 'items' && !photo) {
-        if (method === 'PUT') return await putItem(request, env, owner, id, type);
-        if (method === 'DELETE') return await deleteItem(env, owner, id, Number(url.searchParams.get('revision')));
+        if (method === 'PUT') return await putItem(request, env, scope, id, type, Boolean(incoming));
+        if (method === 'DELETE') return await deleteItem(env, scope, id, Number(url.searchParams.get('revision')));
       }
       if (resource === 'photos' && photo && UUID.test(photo) && ['GET', 'PUT'].includes(method)) {
-        return await photoRequest(request, env, owner, id, photo, type);
+        return await photoRequest(request, env, scope, id, photo, type);
       }
       return error('Operação indisponível.', 405);
     } catch {

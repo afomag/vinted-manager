@@ -1,3 +1,4 @@
+import {studio,included} from './studio.js';
 import { $, $$, icon, button, iconButton, escape as esc, euro, field, select, dialog, toast, api, copy, download } from './ui.js';
 import { draft, flagged } from './engine.js';
 import { readText, photoFile } from './photos.js';
@@ -111,7 +112,16 @@ function wireDrop(){
   area.ondragleave=()=>area.classList.remove('drop');
   area.ondrop=e=>{e.preventDefault();area.classList.remove('drop');addPhotos([...e.dataTransfer.files]);};
 }
+function present(item){
+  if(!item?.draft||blocked(item))return openEditor(item);
+  current=item;
+  navActive('inicio');
+  const hash='#anuncio/'+item.id;
+  if(location.hash!==hash)history[location.hash==='#inicio'||!location.hash?'replaceState':'pushState'](null,'',hash);
+  studio(item,{root,src:id=>photoUrl(item,id),change,save,edit:()=>openEditor(item),blocked,showSave,compare:async()=>{await flush();prices(item);}});
+}
 function home(){
+  if(pieces[0]?.draft&&!blocked(pieces[0]))return present(pieces[0]);
   root.innerHTML=hero()+(pieces.length?'<section class="section"><div class="spread"><h2>Peças recentes</h2><a class="link" href="#inventario">Ver inventário</a></div><div class="tiles">'+pieces.slice(0,4).map(card).join('')+'</div></section>':exampleSection());
   wireDrop();
 }
@@ -138,7 +148,7 @@ function openEditor(item){
   current=item;
   selected=item.cover||item.photos[0];
   const hash=item.example?'#exemplo/'+item.example:'#peca/'+item.id;
-  if(location.hash!==hash)history.pushState(null,'',hash);
+  if(location.hash!==hash)history[location.hash==='#inicio'||!location.hash?'replaceState':'pushState'](null,'',hash);
   navActive('inicio');
   const f=item.fields;
   root.innerHTML='<div class="spread topline"><a href="'+(item.example?'#inicio':'#inventario')+'" class="row small">'+icon('chevron-left')+(item.example?'Exemplos':'Inventário')+'</a><span id="saveState" class="small"></span></div>'+
@@ -146,10 +156,11 @@ function openEditor(item){
     '<div class="editor"><section id="gallery"></section><div>'+
     '<section><div class="spread topline"><h3>Dados da peça</h3>'+button('prices','Comparar preços','chart-no-axes-column','ghost')+'</div>'+
     '<form class="fields" id="details"><div class="full">'+field('name','Peça e modelo',f.name,'Ex. Casaco bomber','text','maxlength="110" required')+'</div>'+
-    field('brand','Marca',f.brand,'Ex. Levi’s')+field('size','Tamanho',f.size,'Ex. M')+
-    field('color','Cor',f.color,'Ex. Azul')+field('material','Material',f.material,'Ex. Ganga')+conditionSelect(f.condition)+
+    field('brand','Marca',f.brand,'Marca')+field('category','Categoria',f.category,'Roupa, áudio, acessórios…')+
+    (f.model?field('model','Referência',f.model):field('size','Tamanho',f.size,'Se aplicável'))+
+    field('color','Cor',f.color,'Ex. Azul')+(f.model?'':field('material','Material',f.material,'Se aplicável'))+conditionSelect(f.condition)+
     select('eligibility','Destino',f.eligibility||'listing',[['listing','Preparar anúncio'],['private','Só inventário']])+
-    '<label class="full">Medidas, detalhes e defeitos<textarea rows="3" maxlength="1600" name="details" placeholder="Ex. 54 cm de axila a axila. Desgaste ligeiro nos punhos.">'+esc(f.details)+'</textarea></label>'+
+    '<label class="full">Detalhes e defeitos<textarea rows="3" maxlength="1600" name="details" placeholder="Ex. 54 cm de axila a axila. Desgaste ligeiro nos punhos.">'+esc(f.details)+'</textarea></label>'+
     '<div class="full small">Reserva as réplicas e as peças de autenticidade incerta ao inventário privado.</div></form></section>'+
     '<div class="block"><div class="spread"><h3>Preço e margem</h3><span class="small" id="margin"></span></div><div class="fields" id="financial">'+
     field('cost','Custo total (€)',f.cost,'0,00','number','min="0" step="0.01"')+field('price','Preço de venda (€)',f.price,'0,00','number','min="1" max="30000" step="0.01"')+
@@ -209,7 +220,7 @@ function renderDraft(){
     '<div class="pair"><label for="draftTitle">Título</label>'+button('copyTitle','Copiar','copy','ghost')+'</div><input id="draftTitle" value="'+esc(d.title)+'">'+
     '<div class="pair"><label for="draftBody">Descrição</label>'+button('copyBody','Copiar','copy','ghost')+'</div><textarea rows="7" id="draftBody">'+esc(d.description)+'</textarea>'+
     '<div id="draftNote"></div><div class="actions block">'+button('review',item.reviewed?'Reabrir revisão':'Marcar como revista','check','dark')+
-    button('copyAll','Copiar tudo','copy')+'</div></div>';
+    button('copyAll','Copiar tudo','copy')+(!item.example?button('show','Abrir anúncio e ZIP','download','accent'):'')+'</div></div>';
   const onEdit=()=>{
     d.title=$('#draftTitle').value;
     d.description=$('#draftBody').value;
@@ -280,6 +291,7 @@ async function route(){
   if(page==='inventario')inventory();
   else if(page==='precos')prices(priceOnly);
   else if(page==='exemplo')demo(id);
+  else if(page==='anuncio'&&pieces.some(item=>item.id===id))present(pieces.find(item=>item.id===id));
   else if(page==='peca') openEditor(pieces.find(item=>item.id===id)||(previous?.id===id?previous:fresh()));
   else home();
   if(savedError)root.insertAdjacentHTML('afterbegin','<div class="warn">'+esc(savedError)+' '+button('reload','Voltar a ligar')+'</div>');
@@ -301,6 +313,7 @@ async function addPhotos(files){
         const id=crypto.randomUUID();
         await api(photoUrl(item,id),'PUT',blob);
         item.photos.push(id);
+        item.reviewed=false;
         item.cover??=id;
         added++;
         if(current===item&&$('#gallery')){
@@ -351,17 +364,21 @@ async function action(key){
   const item=current;
   const d=$('#dialog');
   switch(key){
+    case 'show':if(!blocked(item))present(item);break;
     case 'close':d.close();break;
     case 'manual':openEditor(fresh());break;
     case 'startPrice':location.hash=targets.prices;break;
     case 'upload':$('#files').click();break;
     case 'camera':$('#camera').click();break;
     case 'reset':search='';filter='Todas';inventory();break;
-    case 'cover':item.cover=selected;save(item);renderGallery();break;
+    case 'cover':if(!included(item).includes(selected))return toast('A foto é privada.');item.reviewed=false;item.cover=selected;save(item);renderGallery();break;
     case 'zoom':dialog('Fotografia','<img alt="Foto selecionada" src="'+photoUrl(item,selected)+'">');break;
     case 'removePhoto':
       item.photos=item.photos.filter(id=>id!==selected);
-      if(selected===item.cover)item.cover=item.photos[0]||null;
+      if(selected===item.cover)item.cover=included(item)[0]||null;
+      if(selected===item.original)delete item.original;
+      if(selected===item.alternative)delete item.alternative;
+      item.reviewed=false;
       selected=item.cover;
       save(item);renderGallery();break;
     case 'downloadPhoto':{
@@ -377,6 +394,7 @@ async function action(key){
     case 'replace':d.close();await generate(true);break;
     case 'review':
       if(blocked(item))return;
+      if(item.checks?.some(c=>!c.done))return toast('Abre o anúncio e conclui a revisão.');
       if(item.stale)return toast('Atualiza o rascunho depois de alterares a ficha.');
       if(!item.draft.title.trim()||!item.draft.description.trim())return toast('Completa o título e a descrição.');
       item.reviewed=!item.reviewed;save(item);renderDraft();break;
@@ -404,7 +422,7 @@ document.addEventListener('click',async e=>{
   try{
     if(b.hasAttribute('data-new')){await flush();openEditor(fresh());}
     if(b.dataset.example)demo(b.dataset.example);
-    if(b.dataset.piece)openEditor(pieces.find(i=>i.id===b.dataset.piece));
+    if(b.dataset.piece)present(pieces.find(i=>i.id===b.dataset.piece));
     if(b.dataset.photo){selected=b.dataset.photo;renderGallery();}
     if(b.dataset.act)await action(b.dataset.act);
   }catch(err){toast(err.message);}
@@ -459,10 +477,14 @@ $('#import').onchange=async e=>{
       if(pieces.some(item=>item.id===entry.id))continue;
       if(!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(entry.id)||!Array.isArray(entry.photos))throw new Error('Identificador inválido.');
       const item={...fresh(),id:entry.id,fields:{},comparables:[],reviewed:!!entry.reviewed,stale:!!entry.stale};
-      for(const field of ['name','brand','size','color','material','condition','eligibility','details','cost','price','retail'])
+      for(const field of ['name','model','category','brand','size','color','material','condition','eligibility','details','cost','price','retail'])
         item.fields[field]=String(entry.fields?.[field]||'');
       if(entry.draft)item.draft={title:String(entry.draft.title||''),description:String(entry.draft.description||'')};
       if(Array.isArray(entry.comparables))item.comparables=entry.comparables.slice(0,80).filter(r=>r&&typeof r==='object');
+      item.checks=Array.isArray(entry.checks)?entry.checks.map(c=>({text:String(c.text),hint:String(c.hint||''),done:!!c.done})):[];
+      item.note=String(entry.note||'');
+      item.sources=Array.isArray(entry.sources)?entry.sources.filter(r=>r?.url):[];
+      item.privatePhotos=[];item.protectedPhotos=[];item.labels={};
       for(const photo of entry.photos) {
         if(!/^data:image\/(jpeg|png|webp);base64,/.test(photo.url))throw new Error('Fotografia inválida.');
         const blob=await photoFile(await (await fetch(photo.url)).blob());
@@ -470,6 +492,11 @@ $('#import').onchange=async e=>{
         await api(photoUrl(item,id),'PUT',blob);
         item.photos.push(id);
         if(photo.id===entry.cover)item.cover=id;
+        if(entry.privatePhotos?.includes(photo.id))item.privatePhotos.push(id);
+        if(entry.protectedPhotos?.includes(photo.id))item.protectedPhotos.push(id);
+        if(photo.id===entry.alternative)item.alternative=id;
+        if(photo.id===entry.original)item.original=id;
+        if(entry.labels?.[photo.id])item.labels[id]=String(entry.labels[photo.id]);
       }
       item.cover??=item.photos[0]??null;
       await save(item);
