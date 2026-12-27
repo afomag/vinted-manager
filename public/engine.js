@@ -33,6 +33,45 @@ export function flagged(fields = {}) {
   return explicit.test(assertion) || doubtful.test(assertion);
 }
 
+const reviewItems = [
+  ['As fotografias mostram o artigo real à venda.', 'Confirma que as fotos são da peça real.'],
+  ['O estado e os defeitos estão descritos.', 'Descreve o estado, as medidas e os defeitos na ficha.'],
+  ['O preço anunciado está definido.', 'Indica o preço antes de publicar.'],
+  ['A autenticidade da peça foi confirmada.', 'Confirma a autenticidade antes de preparar o anúncio.']
+];
+
+export function reviewList(previous = []) {
+  const prior = Array.isArray(previous) ? previous : [];
+  return reviewItems.map(([text, hint]) => ({
+    text, hint, done: Boolean(prior.find(item => item?.text === text)?.done)
+  }));
+}
+
+export function reviewPending(item) {
+  if (item?.example || !item?.draft) return false;
+  const checks = Array.isArray(item.checks) ? item.checks : [];
+  return !checks.length || checks.some(check => !check.done);
+}
+
+export function movePhoto(photos, id, offset) {
+  const list = Array.isArray(photos) ? photos.slice() : [];
+  const from = list.indexOf(id);
+  const to = from + offset;
+  if (from < 0 || to < 0 || to >= list.length) return list;
+  list.splice(from, 1);
+  list.splice(to, 0, id);
+  return list;
+}
+
+export function moveVisiblePhoto(photos, id, offset, hidden) {
+  const list = Array.isArray(photos) ? photos : [];
+  const visible = list.filter(photo => photo !== hidden);
+  const next = movePhoto(visible, id, offset);
+  if (next.join() === visible.join()) return list.slice();
+  let index = 0;
+  return list.map(photo => photo === hidden ? photo : next[index++]);
+}
+
 export function draft(fields = {}) {
   const name = clean(fields.name);
   const brand = clean(fields.brand);
@@ -67,7 +106,7 @@ function money(value) {
   return money(Number(amount.replace(',', '.')));
 }
 
-function listingUrl(value) {
+export function listingUrl(value) {
   if (!value) return '';
   try {
     const url = new URL(value);
@@ -171,12 +210,19 @@ export function market(fields = {}, comparables = []) {
     items.push({ title, price, url });
   }
   items.sort((a, b) => similarity(fields, b.title) - similarity(fields, a.title));
-  const prices = items.map(item => Math.round(item.price * 100)).sort((a, b) => a - b);
-  const count = prices.length;
-  if (!count) return { median: null, low: null, high: null, count, items };
-  const middle = Math.floor(count / 2);
-  const median = Math.round((prices[middle] + prices[Math.floor((count - 1) / 2)]) / 2) / 100;
-  return { median, low: prices[0] / 100, high: prices[count - 1] / 100, count, items };
+  const stats = rows => {
+    const prices = rows.map(item => Math.round(item.price * 100)).sort((a, b) => a - b);
+    const count = prices.length;
+    if (!count) return { median: null, low: null, high: null, count };
+    const middle = Math.floor(count / 2);
+    return {
+      median: Math.round((prices[middle] + prices[Math.floor((count - 1) / 2)]) / 2) / 100,
+      low: prices[0] / 100, high: prices[count - 1] / 100, count
+    };
+  };
+  const all = stats(items);
+  const close = stats(items.filter(item => similarity(fields, item.title) >= 4));
+  return { ...all, items, closeMedian: close.median, closeLow: close.low, closeHigh: close.high, closeCount: close.count };
 }
 
 // Only reuse comparisons from an explicit, closely matching earlier search.

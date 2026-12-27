@@ -1,10 +1,10 @@
 import {recognizeBatch} from './scan.js';
 import {applyResult} from './identify.js';
 import {dashboard,inventoryView,manage} from './business.js';
-import {logChanges,net,sold} from './finance.js';
+import {logChanges,net,sold,salesCsv} from './finance.js';
 import {studio,included} from './studio.js';
 import { $, $$, icon, button, iconButton, escape as esc, euro, field, select, dialog, toast, api, copy, download } from './ui.js';
-import { draft, flagged } from './engine.js';
+import { draft, flagged, listingUrl, moveVisiblePhoto, reviewList, reviewPending } from './engine.js';
 import { readText, photoFile } from './photos.js';
 import { pricesView, wireMarket, conditionSelect, estimate } from './prices.js';
 
@@ -25,6 +25,8 @@ let current=null;
 let selected=null;
 let priceOnly={fields:{},comparables:[]};
 let uploading=false;
+let holdUploads=Promise.resolve();
+let releaseUploads=()=>{};
 const scans=new WeakMap();
 const labels={name:'Produto',brand:'Marca',model:'Referência',category:'Categoria',size:'Tamanho',material:'Material',color:'Cor'};
 function scanPanel(item){
@@ -126,6 +128,7 @@ function save(item){
   if(!pieces.includes(item)) pieces.unshift(item);
   delete item.error;
   const job=(pending.get(item)||Promise.resolve()).then(async()=>{
+    await holdUploads;
     logChanges(item);
     const {revision,updated}=await api('/api/items/'+item.id,'PUT',item);
     item.revision=revision;
@@ -174,7 +177,7 @@ function card(item){
   return '<button class="item" data-piece="'+item.id+'">'+
     (item.cover?'<img loading="lazy" src="'+photoUrl(item,item.cover)+'" alt="">':'<div class="placeholder">'+icon('shirt')+'</div>')+
     '<span class="stamp">'+esc(item.error?'Por guardar':statusOf(item))+'</span><strong>'+esc(named(item))+'</strong><small>'+
-    esc([f.brand,f.size,f.price&&euro(f.price)].filter(Boolean).join(' · ')||'Completar dados')+'</small></button>';
+    esc([f.brand,f.size,f.price&&euro(f.price),listingUrl(f.listingUrl)?'Anúncio publicado':''].filter(Boolean).join(' · ')||'Completar dados')+'</small></button>';
 }
 function wireDrop(){
   const area=$('#drop');
@@ -185,6 +188,7 @@ function wireDrop(){
 }
 function present(item){
   if(!item?.draft||blocked(item))return openEditor(item);
+  ensureChecks(item);
   current=item;
   navActive('inicio');
   const hash='#anuncio/'+item.id;
@@ -198,9 +202,16 @@ function home(){
 }
 const business={root,card,photoUrl,statusOf,route};
 function inventory(){inventoryView(pieces,business);}
+function ensureChecks(item){
+  if(item?.draft&&!item.example&&!blocked(item)&&!item.checks?.length){
+    item.checks=reviewList(item.checks);
+    if(item.id)change(item);
+  }
+}
 function openEditor(item){
   current=item;
   selected=item.cover||item.photos[0];
+  ensureChecks(item);
   const hash=item.example?'#exemplo/'+item.example:'#peca/'+item.id;
   if(location.hash!==hash)history[location.hash==='#inicio'||!location.hash?'replaceState':'pushState'](null,'',hash);
   navActive('inicio');
@@ -265,7 +276,7 @@ function renderGallery(){
     '<div class="thumbs">'+item.photos.map((id,i)=>'<button type="button" class="'+(id===selected?'selected':'')+'" data-photo="'+id+'" aria-label="Foto '+(i+1)+'"><img alt="" src="'+src(id)+'"></button>').join('')+
     (!item.example?iconButton('upload','Adicionar fotos','plus'):'')+'</div>'+
     (item.example?'<p class="note">Exemplo com imagem ilustrativa e dados de demonstração. As alterações são temporárias.</p>':
-      '<div class="actions">'+(!isCover?button('cover','Usar como capa','star'):'')+button('ocr','Ler etiqueta','scan-text')+iconButton('camera','Fotografar','camera')+iconButton('downloadPhoto','Descarregar foto','download')+iconButton('removePhoto','Retirar foto','trash-2')+'</div>'+
+      '<div class="actions">'+(!isCover?button('cover','Usar como capa','star'):'')+iconButton('moveLeft','Mover foto para a esquerda','chevron-left')+iconButton('moveRight','Mover foto para a direita','chevron-right')+button('ocr','Ler etiqueta','scan-text')+iconButton('camera','Fotografar','camera')+iconButton('downloadPhoto','Descarregar foto','download')+iconButton('removePhoto','Retirar foto','trash-2')+'</div>'+
       '<p class="small" style="margin-top:10px">Seleciona a foto da etiqueta para ler a marca, o tamanho e o material.</p>'):
     '<div class="feature" id="drop"><div class="empty">'+icon('images','large')+'<h2>Fotografias</h2><p>Começa pela peça inteira e junta uma foto da etiqueta. O Acervo prepara a ficha e o anúncio automaticamente.</p><div class="actions">'+button('upload','Adicionar fotos','image-plus','dark')+button('camera','Fotografar','camera')+'</div></div></div>';
   if(item.example==='jacket')gallery.insertAdjacentHTML('beforeend','<p class="note">Os dois preços são de anúncios consultados em 27/12/2026. A disponibilidade e o preço podem mudar.</p>');
@@ -311,6 +322,7 @@ async function generate(force=false){
   }
   delete item.autoText;
   item.draft=draft(item.fields);
+  item.checks=reviewList(item.checks);
   item.reviewed=false;
   item.stale=false;
   await save(item);
@@ -366,6 +378,7 @@ async function addPhotos(files){
   if(!current||current.example)openEditor(fresh());
   const item=current;
   uploading=true;
+  holdUploads=new Promise(resolve=>{releaseUploads=resolve;});
   const errors=[];
   const oldCover=item.cover;
   const uploaded=[];
@@ -388,15 +401,19 @@ async function addPhotos(files){
         }
       }catch(error){errors.push(error.message);}
     }
-    if(added){
-      await save(item);
-      if(item.error) return;
-      const previous=scans.get(item);
-      const batch=previous?.running?item.photos.filter(id=>id!==item.alternative).map(id=>uploaded.find(p=>p.id===id)||{id}):uploaded;
-      void scan(item,batch);
-    }
-    toast(errors.length?errors.length+' por guardar. '+errors[0]:(added===1?'Foto guardada.':added+' fotos guardadas.'));
-  }finally{uploading=false;}
+  }finally{
+    releaseUploads();
+    holdUploads=Promise.resolve();
+    uploading=false;
+  }
+  if(added){
+    await save(item);
+    if(item.error) return;
+    const previous=scans.get(item);
+    const batch=previous?.running?item.photos.filter(id=>id!==item.alternative).map(id=>uploaded.find(p=>p.id===id)||{id}):uploaded;
+    void scan(item,batch);
+  }
+  toast(errors.length?errors.length+' por guardar. '+errors[0]:(added===1?'Foto guardada.':added+' fotos guardadas.'));
 }
 async function labelScan(){
   const item=current;
@@ -441,6 +458,11 @@ async function action(key){
     case 'camera':$('#camera').click();break;
 
     case 'cover':if(!included(item).includes(selected))return toast('A foto é privada.');item.reviewed=false;item.cover=selected;save(item);renderGallery();break;
+    case 'moveLeft':case 'moveRight':{
+      const next=moveVisiblePhoto(item.photos,selected,key==='moveLeft'?-1:1,item.alternative);
+      if(next.join()===item.photos.join())return;
+      item.photos=next;item.reviewed=false;save(item);renderGallery();break;
+    }
     case 'zoom':dialog('Fotografia','<img alt="Foto selecionada" src="'+photoUrl(item,selected)+'">');break;
     case 'draftJump':$('#draft').scrollIntoView({behavior:'smooth'});break;
     case 'stopScan':stopScan(item);break;
@@ -467,7 +489,7 @@ async function action(key){
     case 'replace':d.close();await generate(true);break;
     case 'review':
       if(blocked(item))return;
-      if(item.checks?.some(c=>!c.done))return toast('Abre o anúncio e conclui a revisão.');
+      if(reviewPending(item))return toast('Abre o anúncio e conclui a revisão.');
       if(item.stale)return toast('Atualiza o rascunho depois de alterares a ficha.');
       if(!item.draft.title.trim()||!item.draft.description.trim())return toast('Completa o título e a descrição.');
       item.reviewed=!item.reviewed;save(item);renderDraft();break;
@@ -485,6 +507,11 @@ async function action(key){
       pieces=pieces.filter(i=>i!==item);
       location.hash=targets.inventory;break;
     case 'export':await exportAll();break;
+    case 'exportSales':
+      await flush();
+      download(new Blob([salesCsv(pieces)],{type:'text/csv;charset=utf-8'}),'acervo-vendas-'+new Date().toISOString().slice(0,10)+'.csv');
+      toast('Vendas exportadas.');
+      break;
     case 'import':$('#import').click();break;
     case 'reload':location.reload();break;
   }
@@ -557,8 +584,9 @@ $('#import').onchange=async e=>{
       if(pieces.some(item=>item.id===entry.id))continue;
       if(!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(entry.id)||!Array.isArray(entry.photos))throw new Error('Identificador inválido.');
       const item={...fresh(),id:entry.id,fields:{},comparables:[],reviewed:!!entry.reviewed,stale:!!entry.stale};
-      for(const field of ['name','model','category','brand','size','color','material','condition','eligibility','details','cost','price','retail','stage','boughtOn','soldOn','sale','fees','minimum','supplier','location','sku'])
+      for(const field of ['name','model','category','brand','size','color','material','condition','eligibility','details','cost','price','retail','stage','boughtOn','soldOn','sale','fees','minimum','supplier','location','sku','listingUrl'])
         item.fields[field]=String(entry.fields?.[field]||'');
+      item.fields.listingUrl=listingUrl(item.fields.listingUrl);
       if(entry.draft)item.draft={title:String(entry.draft.title||''),description:String(entry.draft.description||'')};
       if(Array.isArray(entry.comparables))item.comparables=entry.comparables.slice(0,80).filter(r=>r&&typeof r==='object');
       item.receipts=[];

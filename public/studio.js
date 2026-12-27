@@ -1,5 +1,5 @@
 import { $, $$, icon, button, iconButton, escape as esc, euro, dialog, toast, copy, download } from './ui.js';
-import { market } from './engine.js';
+import { listingUrl, market, moveVisiblePhoto, reviewList, reviewPending } from './engine.js';
 import { makeZip } from './export.js';
 
 export function included(item) {
@@ -18,7 +18,9 @@ function source(url) {
 export function studio(item, controls) {
   const {root,src,change,save,edit,blocked,showSave,compare}=controls;
   const f=item.fields, d=item.draft;
-  const photos=item.photos.filter(id=>id!==item.alternative);
+  if(!item.checks?.length)item.checks=reviewList(item.checks);
+  const visible=()=>item.photos.filter(id=>id!==item.alternative);
+  let photos=visible();
   let picked=photos.includes(item.cover)?item.cover:photos[0];
   let tab='text';
   const live=()=>root.querySelector('#showcase')===frame;
@@ -34,6 +36,8 @@ export function studio(item, controls) {
         <div class="offer"><strong>${f.price?euro(f.price):'Sem preço'}</strong>
         <span>${esc(f.condition||'Estado por definir')}</span>
         ${button('editDetails','Editar ficha','pen-line','ghost')}</div>
+        <label class="block">Anúncio publicado<input id="listingUrl" type="url" inputmode="url" placeholder="https://www.vinted.pt/items/…" value="${esc(listingUrl(f.listingUrl))}"></label>
+        ${listingUrl(f.listingUrl)?'<p class="small"><a target="_blank" rel="noopener noreferrer" href="'+esc(listingUrl(f.listingUrl))+'">Abrir anúncio publicado</a></p>':''}
         <div id="views" class="viewTabs"></div>
         <div id="contents"></div>
       </section>
@@ -55,7 +59,7 @@ export function studio(item, controls) {
       <div class="photoCaption"><span>${esc(label(picked))}</span><span>${alt?'IA':(index+1)+' / '+photos.length}</span></div>
     </div>
     <div class="strip">${photos.map((id,i)=>`<button data-pick="${id}" aria-label="Ver ${esc(label(id))}" aria-pressed="${id===picked}"><img alt="" src="${src(id)}">${included(item).includes(id)?'':'<span>'+icon('lock-keyhole')+'</span>'}</button>`).join('')}</div>
-    <div class="tools">${!alt&&!cover&&!item.protectedPhotos?.includes(picked)?button('toggle',keep?'Retirar do ZIP':'Incluir no ZIP',keep?'check':'plus','ghost'):''}
+    <div class="tools">${iconButton('moveLeft','Mover foto para a esquerda','chevron-left')}${iconButton('moveRight','Mover foto para a direita','chevron-right')}${!alt&&!cover&&!item.protectedPhotos?.includes(picked)?button('toggle',keep?'Retirar do ZIP':'Incluir no ZIP',keep?'check':'plus','ghost'):''}
       ${!alt&&!cover&&keep?button('choose','Tornar capa','star','ghost'):''}
       ${item.alternative&&item.photos.includes(item.alternative)?button('variant',alt?'Ver original':'Ver edição','images','ghost'):''}
       ${iconButton('single','Descarregar foto','download')}</div>
@@ -77,6 +81,7 @@ export function studio(item, controls) {
     if(tab==='market'){
       area.innerHTML=`<div class="spread marketHead"><div><small>Mediana dos anúncios</small><h2>${info.count?euro(info.median):'Sem dados'}</h2></div>
         ${button('study','Comparar preços','chart-no-axes-column')}</div>
+        ${info.closeCount&&info.closeCount!==info.count?'<p class="small">Mediana próxima · '+info.closeCount+(info.closeCount===1?' anúncio':' anúncios')+' · '+euro(info.closeMedian)+' ('+euro(info.closeLow)+' – '+euro(info.closeHigh)+')</p>':''}
         ${info.items.map(c=>`<div class="ref"><span>${c.url?'<a target="_blank" rel="noreferrer" href="'+esc(c.url)+'">'+esc(c.title||'Ver anúncio')+'</a>':esc(c.title||'Preço manual')}</span><strong>${euro(c.price)}</strong></div>`).join('')}
         <p class="small">Preços apresentados, sem portes nem proteção. O valor final negociado pode ser diferente.</p>
         ${(item.sources||[]).map(r=>source(r.url)?'<a class="source" href="'+source(r.url)+'" target="_blank" rel="noreferrer">'+esc(r.label)+'</a>':'').join('')}`;
@@ -87,7 +92,8 @@ export function studio(item, controls) {
         ${(item.checks||[]).map((c,i)=>`<label class="verify"><input type="checkbox" data-check="${i}" ${c.done?'checked':''}>${esc(c.text)}</label>`).join('')}
         <p class="small">${included(item).length} fotos no ZIP. As fotos privadas ficam no teu inventário.</p>
         <div class="actions">${button('approve',item.reviewed?'Reabrir revisão':'Marcar como revisto','check','dark')}
-        ${item.reviewed&&!blocked(item)?'<a class="btn" target="_blank" rel="noreferrer" href="https://www.vinted.pt/items/new">Abrir Vinted</a>':''}</div>`;
+        ${item.reviewed&&!blocked(item)?'<a class="btn" target="_blank" rel="noreferrer" href="https://www.vinted.pt/items/new">Abrir Vinted</a>':''}
+        ${listingUrl(f.listingUrl)?'<a class="btn" target="_blank" rel="noopener noreferrer" href="'+esc(listingUrl(f.listingUrl))+'">Ver anúncio publicado</a>':''}</div>`;
       for(const check of $$('[data-check]'))check.onchange=()=>{
         item.checks[+check.dataset.check].done=check.checked;item.reviewed=false;change(item);draw();
       };
@@ -155,7 +161,7 @@ export function studio(item, controls) {
         case 'study': compare();break;
         case 'verify': tab='review';draw();break;
         case 'approve':
-          if(!item.reviewed&&((item.checks||[]).some(c=>!c.done)||item.stale||!d.title.trim()||!d.description.trim()||!included(item).length||!(Number(f.price)>0)))return toast('Confirma a revisão, o preço, as fotografias e o texto.');
+          if(!item.reviewed&&(reviewPending(item)||item.stale||!d.title.trim()||!d.description.trim()||!included(item).length||!(Number(f.price)>0)))return toast('Confirma a revisão, o preço, as fotografias e o texto.');
           item.reviewed=!item.reviewed;save(item);draw();break;
         case 'titleCopy': await copy(d.title);break;
         case 'bodyCopy': await copy(d.description);break;
@@ -168,6 +174,11 @@ export function studio(item, controls) {
           download(blob,label(picked)+'.'+blob.type.split('/')[1]);break;
         }
         case 'choose': item.cover=picked;item.reviewed=false;save(item);photo();draw();break;
+        case 'moveLeft':case 'moveRight':{
+          const next=moveVisiblePhoto(item.photos,picked,key==='moveLeft'?-1:1,item.alternative);
+          if(next.join()===item.photos.join())return;
+          item.photos=next;photos=visible();item.reviewed=false;save(item);photo();draw();break;
+        }
         case 'toggle':
           if(item.protectedPhotos?.includes(picked))return toast('Esta foto contém dados privados e fica fora do ZIP.');
           item.privatePhotos=included(item).includes(picked)?[...(item.privatePhotos||[]),picked]:item.privatePhotos.filter(id=>id!==picked);
@@ -176,4 +187,13 @@ export function studio(item, controls) {
     }catch(error){toast(error.message);}
   };
   photo();draw();showSave(item);window.scrollTo(0,0);
+  const listingField=$('#listingUrl');
+  if(listingField)listingField.onchange=()=>{
+    const next=listingUrl(listingField.value.trim());
+    if(listingField.value.trim()&&!next){toast('Indica um URL de anúncio da Vinted.');listingField.value=listingUrl(f.listingUrl);return;}
+    f.listingUrl=next;change(item);
+    listingField.nextElementSibling?.matches('p.small')&&listingField.nextElementSibling.remove();
+    if(next)listingField.insertAdjacentHTML('afterend','<p class="small"><a target="_blank" rel="noopener noreferrer" href="'+esc(next)+'">Abrir anúncio publicado</a></p>');
+    draw();
+  };
 }

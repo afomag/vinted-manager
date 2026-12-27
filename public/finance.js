@@ -37,6 +37,30 @@ export function report(items,month){
     missingCosts:missing(sales,'cost'),capital:sum(stock,'cost'),asking:sum(stock,'price'),
     missingCapital:missing(stock,'cost'),missingPrice:missing(stock,'price')};
 }
+export function alerts(items,month){
+  const stock=items.filter(i=>!sold(i.fields));
+  const old=stock.filter(({fields:f})=>{
+    if(!f.boughtOn)return false;
+    const days=(Date.parse(today())-Date.parse(f.boughtOn))/86400000;
+    return Number.isFinite(days)&&days>=30;
+  });
+  const unpriced=stock.filter(({fields:f})=>stage(f)==='Anunciado'&&cents(f.price)===null);
+  const missing=items.filter(({fields:f})=>sold(f)&&f.soldOn?.slice(0,7)===month&&cents(f.sale)!==null&&cents(f.cost)===null);
+  return {old,unpriced,missing};
+}
+function csvCell(value){
+  const text=String(value??'');
+  return /[",\n]/.test(text)?'"'+text.replaceAll('"','""')+'"':text;
+}
+export function salesCsv(items){
+  const rows=[['data','peca','marca','custo','venda','despesas','lucro']];
+  for(const {fields:f} of items){
+    if(!sold(f)||cents(f.sale)===null)continue;
+    const profit=net(f);
+    rows.push([f.soldOn||'',f.name||'',f.brand||'',f.cost??'',f.sale??'',f.fees??'',profit===null?'':(profit/100).toFixed(2)]);
+  }
+  return rows.map(row=>row.map(csvCell).join(',')).join('\n')+'\n';
+}
 export function logChanges(item,when=new Date().toISOString()){
   const f=item.fields;
   const snapshot={price:cents(f.price),stage:stage(f),sale:sold(f)?cents(f.sale):null};

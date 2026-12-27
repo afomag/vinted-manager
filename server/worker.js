@@ -62,6 +62,15 @@ async function missingPhoto(bucket, prefix, ids) {
   return true;
 }
 
+async function pruneRemoved(bucket, prefix, previous, keep) {
+  if (!previous) return;
+  const retained = new Set(keep);
+  const drop = [...(previous.photos || []), ...(previous.receipts || [])]
+    .filter(id => UUID.test(id) && !retained.has(id))
+    .map(id => prefix + id);
+  if (drop.length) await bucket.delete(drop);
+}
+
 async function putItem(request, env, owner, id, type, createOnly) {
   if (type !== 'application/json') return error('Envia a peça em JSON.', 415);
   const bytes = await readBytes(request, MAX_ITEM_BYTES);
@@ -84,11 +93,25 @@ async function putItem(request, env, owner, id, type, createOnly) {
   if (item.cover !== null && !item.photos.includes(item.cover)) {
     return error('A capa tem de pertencer à peça.', 400);
   }
-  if (await missingPhoto(env.BUCKET, photoPrefix(owner, id), item.photos)) {
+  const receipts = item.receipts == null ? [] : item.receipts;
+  if (!Array.isArray(receipts) ||
+      !receipts.every(photo => typeof photo === 'string' && UUID.test(photo)) ||
+      new Set(receipts).size !== receipts.length ||
+      receipts.some(photo => item.photos.includes(photo))) {
+    return error('Comprovativos inválidos.', 400);
+  }
+  item.receipts = receipts;
+  if (await missingPhoto(env.BUCKET, photoPrefix(owner, id), [...item.photos, ...receipts])) {
     return error('Faltam fotografias. Conclui o envio antes de guardar a peça.', 422);
   }
 
   const previous = item.revision;
+  let stored = null;
+  if (previous !== 0) {
+    const row = await env.DB.prepare('SELECT data FROM items WHERE owner = ? AND id = ? AND data IS NOT NULL')
+      .bind(owner, id).first();
+    if (row?.data) stored = JSON.parse(row.data);
+  }
   item.revision++;
   item.updated = new Date().toISOString();
   const data = JSON.stringify(item);
@@ -98,7 +121,9 @@ async function putItem(request, env, owner, id, type, createOnly) {
     : env.DB.prepare('UPDATE items SET data = ?, revision = ?, updated = ? WHERE owner = ? AND id = ? AND revision = ? AND data IS NOT NULL')
       .bind(data, item.revision, item.updated, owner, id, previous);
   const saved = await statement.run();
-  return saved.meta.changes === 1 ? json(item) : conflict();
+  if (saved.meta.changes !== 1) return conflict();
+  await pruneRemoved(env.BUCKET, photoPrefix(owner, id), stored, [...item.photos, ...receipts]);
+  return json(item);
 }
 
 async function deleteItem(env, owner, id, revision) {

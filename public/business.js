@@ -1,5 +1,6 @@
 import { $, $$, icon, button, escape as esc, euro, field, select, dialog, toast, api } from './ui.js';
-import { stages,stage,sold,cents,net,today,dates,report,logChanges } from './finance.js';
+import { stages,stage,sold,cents,net,today,dates,report,logChanges,alerts } from './finance.js';
+import { listingUrl } from './engine.js';
 import { photoFile } from './photos.js';
 const money=n=>n==null?'—':euro(n/100);
 const date=d=>d?d.slice(0,10).split('-').reverse().join('/'):'—';
@@ -13,7 +14,7 @@ let query='',filter='',order='recent',mode='rows',status='';
 function rows(items,ctx){
   return '<div class="ledger"><div class="columns"><span>Artigo</span><span>Estado</span><span>Compra</span><span>Preço / venda</span><span>Lucro¹</span><span></span></div>'+items.map(i=>{
     const f=i.fields;
-    const sub=[f.brand,f.size,f.location].filter(Boolean).join(' · ')||ctx.statusOf(i);
+    const sub=[f.brand,f.size,f.location,listingUrl(f.listingUrl)?'Anúncio publicado':''].filter(Boolean).join(' · ')||ctx.statusOf(i);
     const value=net(f);
     return `<div class="record">
     <button class="item identity" data-piece="${i.id}">${i.cover?'<img alt="" src="'+ctx.photoUrl(i,i.cover)+'">':'<span class="noPhoto">'+icon('package')+'</span>'}
@@ -56,6 +57,8 @@ function ring(items){
 }
 export function dashboard(items,ctx){
   const r=report(items,period);
+  const notice=alerts(items,period);
+  const alertBlock=(title,rows)=>rows.length?'<section class="book breakdown"><span>'+title+' <b>'+qty(rows.length)+'</b></span></section><div class="tiles" style="margin:12px 0 20px">'+rows.slice(0,4).map(ctx.card).join('')+'</div>':'';
   const end=today().slice(0,7);
   const months=[...new Set([...dates(end,24),...items.map(i=>i.fields.soldOn?.slice(0,7)).filter(m=>/^\d{4}-\d{2}$/.test(m)),period])].sort().reverse();
   const metric=(name,value,note,symbol)=>`<section class="book metric"><div>${icon(symbol)}${name}</div><strong>${money(value)}</strong><small>${note}</small></section>`;
@@ -70,6 +73,7 @@ export function dashboard(items,ctx){
     </div><div class="visuals">${chart(items)}${ring(r.stock)}</div>
     <div class="book breakdown"><span>Custo das peças vendidas <b>${money(r.missingCosts?null:r.cost)}</b></span><span>Despesas de venda <b>${money(r.fees)}</b></span><span>Tempo médio até vender <b>${r.days===null?'—':plural(r.days,'dia')}</b></span></div>
     ${r.brands.length?'<details class="book brands"><summary>Lucro por marca</summary>'+r.brands.map(b=>'<div class="spread"><span>'+esc(b.brand)+' · '+plural(b.count,'venda')+'</span><b>'+money(b.profit)+'</b></div>').join('')+'</details>':''}
+    ${alertBlock('Stock há 30 dias ou mais',notice.old)}${alertBlock('Anunciadas sem preço',notice.unpriced)}${alertBlock('Vendas do mês sem custo',notice.missing)}
     <div class="spread tableTitle"><h2>${r.sales.length?'Vendas do mês':'Peças recentes'}</h2><a href="#inventario">Ver todas</a></div>
     ${items.length?rows(r.sales.length?r.sales:items.slice(0,5),ctx):nothing()}
     </div>`;
@@ -82,7 +86,7 @@ const normal=s=>s.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'');
 export function inventoryView(items,ctx){
   const options=(values,current)=>values.map(([id,text])=>'<option value="'+id+'" '+(id===current?'selected':'')+'>'+text+'</option>').join('');
   ctx.root.innerHTML=`<div class="office"><div class="spread officeTitle"><h1>Inventário</h1>
-    <div class="actions">${button('import','Importar cópia','upload','ghost')}${button('export','Exportar inventário','download')}</div></div>
+    <div class="actions">${button('import','Importar cópia','upload','ghost')}${button('exportSales','Exportar vendas','download','ghost')}${button('export','Exportar inventário','download')}</div></div>
     <div class="controls"><div class="search">${icon('search')}<input id="find" placeholder="Peça, fornecedor, localização…" aria-label="Procurar peças" value="${esc(query)}"></div>
     <select id="filter" aria-label="Estado do artigo">${options([['','Todos os estados'],...stages.map(s=>[s,s])],filter)}</select>
     <select id="listingFilter" aria-label="Estado do anúncio">${options([['','Todos os anúncios'],...['Em preparação','Rascunho','Revista','Só inventário'].map(s=>[s,s])],status)}</select>
@@ -124,7 +128,7 @@ export function manage(item,ctx){
     </div><div id="resultNet" class="note"></div>
     <div class="fields">${field('supplier','Fornecedor',f.supplier,'Nome ou loja')}${field('location','Localização',f.location,'Ex. Caixa 2')}${field('sku','Código interno',f.sku,'Referência de stock')}
     <label>Comprovativo privado<input type="file" id="proof" accept="image/*"></label></div>
-    ${receipts.length?'<div class="proofs">'+receipts.map((id,i)=>'<a target="_blank" rel="noreferrer" href="'+ctx.photoUrl(item,id)+'">Comprovativo '+(i+1)+'</a>').join('')+'</div>':''}
+    ${receipts.length?'<div class="proofs">'+receipts.map((id,i)=>'<span><a target="_blank" rel="noreferrer" href="'+ctx.photoUrl(item,id)+'">Comprovativo '+(i+1)+'</a> <button type="button" class="link" data-drop="'+id+'">Retirar</button></span>').join('')+'</div>':''}
     <details class="history"><summary>Histórico de preços e estados</summary>
     ${(item.history||[]).slice().reverse().map(h=>'<div class="spread"><small>'+esc(date(h.when))+' · '+esc(h.stage)+'</small><span>'+money(h.price)+(h.sale!=null?' · Venda '+money(h.sale):'')+'</span></div>').join('')||'<p class="small">O histórico começa ao guardar a ficha.</p>'}</details>
     <p role="alert" id="problem"></p>
@@ -140,6 +144,18 @@ export function manage(item,ctx){
       (base!=null&&base<cents(values.minimum)?' · Abaixo do mínimo':'');
   };
   form.oninput=refresh;refresh();
+  for(const b of $$('[data-drop]',form))b.onclick=async()=>{
+    const id=b.dataset.drop;
+    b.disabled=true;
+    try{
+      const values=data();
+      if(!sold(values)){values.soldOn='';values.sale='';}
+      const updated={...item,fields:{...item.fields,...values},receipts:receipts.filter(photo=>photo!==id)};
+      const saved=await api('/api/items/'+item.id,'PUT',updated);
+      Object.assign(item,saved);delete item.error;
+      d.close();manage(item,ctx);toast('Comprovativo retirado.');
+    }catch(error){$('#problem').textContent=error.message;b.disabled=false;}
+  };
   form.onsubmit=async e=>{
     e.preventDefault();
     const values=data(),problem=$('#problem');

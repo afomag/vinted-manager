@@ -57,13 +57,15 @@ export function wireMarket(item,changed,use,config,pieces) {
   $('#query').oninput=e=>{item.query=e.target.value;setVisit();changed();render();};
   function render() {
     const result=estimate(f.name?f:{...f,name:item.query},item.comparables);
-    const {count,median,high,low,items}=result;
+    const {count,median,high,low,items,closeCount,closeMedian,closeLow,closeHigh}=result;
     const summary=count?'Mediana de '+count+(count===1?' anúncio':' anúncios'):'Estimativa pelo PVP';
     const note=count?'Preços pedidos, sem portes nem proteção. Revê os anúncios e remove os que não forem comparáveis.':
       'Ponto médio do intervalo indicado pela <a href="https://www.vinted.pt/help/360/376-definir-o-preco-do-artigo" target="_blank" rel="noopener noreferrer">Vinted</a> para este estado.';
+    const closeNote=count&&closeCount&&closeCount!==count?'<p class="small">Mediana próxima · '+closeCount+(closeCount===1?' anúncio':' anúncios')+' · '+euro(closeMedian)+' ('+euro(closeLow)+' – '+euro(closeHigh)+')</p>':'';
     $('#suggestion').innerHTML=median!==null?
-      '<span>'+summary+'</span><strong>'+euro(median)+'</strong><p>'+euro(low)+' – '+euro(high)+'</p><p class="small">'+note+'</p><div class="row">'+
-      button('use',item.id?'Usar preço':'Criar peça com este preço','check','dark')+'</div>':
+      '<span>'+summary+'</span><strong>'+euro(median)+'</strong><p>'+euro(low)+' – '+euro(high)+'</p><p class="small">'+note+'</p>'+closeNote+'<div class="row">'+
+      button('use',item.id?'Usar preço':'Criar peça com este preço','check','dark')+
+      (closeCount&&closeMedian!==median?button('useClose','Usar mediana próxima','check'):'')+'</div>':
       '<h2>Preço de referência</h2><p>Adiciona preços de peças semelhantes ou indica o preço de loja e o estado para calcular uma estimativa.</p>';
     list.innerHTML=items.map((entry,i)=>'<div class="entry"><span>'+(entry.url?'<a target="_blank" rel="noopener noreferrer" href="'+escape(entry.url)+'">':'')+
       escape(entry.title||'Anúncio '+(i+1))+(entry.url?'</a>':'')+'</span><b>'+euro(entry.price)+'</b>'+iconButton('remove-'+i,'Retirar preço '+(i+1),'x')+'</div>').join('');
@@ -72,6 +74,11 @@ export function wireMarket(item,changed,use,config,pieces) {
     if(apply) apply.onclick=()=>{
       if(flagged({name:item.query})) return toast('Revê a autenticidade da peça primeiro.');
       use(median);
+    };
+    const closeApply=$('[data-act=useClose]');
+    if(closeApply) closeApply.onclick=()=>{
+      if(flagged({name:item.query})) return toast('Revê a autenticidade da peça primeiro.');
+      use(closeMedian);
     };
   }
   for(const input of $$('.market-grid [name]')) input.oninput=()=>{f[input.name]=input.value;if(input.name==='condition'&&item.draft){item.reviewed=false;item.stale=true;}changed();render();};

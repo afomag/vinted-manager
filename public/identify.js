@@ -1,16 +1,16 @@
-import {draft,flagged} from './engine.js';
+import {draft,flagged,reviewList} from './engine.js';
 const types=[
   ['Sapatilhas','Calçado',[770],/\b(sapatilhas|sneakers?|trainers|running shoes?|air max|air force 1|air jordan|stan smith|superstar|samba og)\b/i],
   ['Sapatos','Calçado',[630,502],/\b(sapatos|loafers)\b/i],
   ['Botas','Calçado',[514],/\b(botas|boots)\b/i],
   ['Sandálias','Calçado',[774],/\b(sandals|sandalias)\b/i],
-  ['Casaco','Vestuário',[568,869],/\b(jacket|parka|coat|casaco|blusao)\b/i],
+  ['Casaco','Vestuário',[568,869,617,501],/\b(jacket|parka|coat|casaco|blusao)\b/i],
   ['Calças de ganga','Vestuário',[608],/\b(jeans|calcas de ganga|denim pants)\b/i],
   ['Calças','Vestuário',[],/\b(calcas|trousers|pants)\b/i],
-  ['T-shirt','Vestuário',[],/\b(t[ -]?shirt|tee shirt)\b/i],
+  ['T-shirt','Vestuário',[610],/\b(t[ -]?shirt|tee shirt)\b/i],
   ['Sweatshirt','Vestuário',[841],/\b(sweatshirt|hoodie)\b/i],
   ['Camisa','Vestuário',[],/\b(camisa|shirt)\b/i],
-  ['Camisola','Vestuário',[610],/\b(camisola|jersey|pullover|sweater)\b/i],
+  ['Camisola','Vestuário',[],/\b(camisola|jersey|pullover|sweater)\b/i],
   ['Vestido','Vestuário',[578],/\b(vestido|dress)\b/i],
   ['Cardigã','Vestuário',[474],/\bcardigan\b/i],
   ['Fato','Vestuário',[834]],['Saia','Vestuário',[655,689]],['Pijama','Vestuário',[697]],
@@ -20,7 +20,7 @@ const types=[
   ['Óculos de sol','Acessórios',[836,837],/\b(sunglasses|oculos de sol)\b/i],
   ['Relógio','Acessórios',[531],/\b(relogio|smartwatch)\b/i],
   ['Coluna Bluetooth','Áudio portátil',[],/\b(bluetooth speaker|caixa de som .*bluetooth|coluna bluetooth)\b/i],
-  ['Coluna de som','Áudio',[632],/\b(loudspeaker|speaker|lautsprecher|caixa de som)\b/i],
+  ['Coluna de som','Áudio',[632,598],/\b(loudspeaker|speaker|lautsprecher|caixa de som)\b/i],
   ['Auscultadores','Áudio',[],/\b(headphones|headset|auscultadores)\b/i],
   ['Auriculares','Áudio',[],/\b(earbuds|earphones|airpods|auriculares)\b/i],
   ['Telemóvel','Eletrónica',[487],/\b(iphone|smartphone|telemovel|galaxy s\d+)\b/i],
@@ -28,7 +28,7 @@ const types=[
   ['Rato','Informática',[673]],['Teclado','Informática',[508]],['Monitor','Informática',[664]],
   ['Câmara fotográfica','Fotografia',[759,732]],['Microfone','Áudio',[650]],
   ['Guitarra','Instrumentos',[402,546]],['Bicicleta','Desporto',[671]],['Bola de futebol','Desporto',[805]],
-  ['Raquete','Desporto',[752]],['Gravata','Acessórios',[906]],['Colar','Acessórios',[679]],
+  ['Raquete','Desporto',[752]],['Gravata','Acessórios',[906,457,451]],['Colar','Acessórios',[679]],
   ['Perfume','Beleza',[711]],['Rádio','Áudio',[754]],['Comando','Eletrónica',[613,761]],
   ['Peluche','Brinquedos',[850]],['Cafeteira','Cozinha',[505]],['Máquina de café','Cozinha',[550]]
 ];
@@ -94,6 +94,7 @@ export function applyResult(item,result,touched=new Set()){
   const canWrite=f.name?.trim()&&f.eligibility!=='private'&&!flagged({...f,...item.draft});
   if(canWrite&&changed.length&&(!item.draft||item.autoText&&item.draft.title===item.autoText.title&&item.draft.description===item.autoText.description&&!item.stale&&!item.reviewed)){
     item.draft=draft(f);item.autoText={...item.draft};item.reviewed=false;item.stale=false;
+    item.checks=reviewList(item.checks);
   }else if(changed.length&&item.draft){item.stale=true;item.reviewed=false;}
   if(changed.length)delete item.query;
   return {changed};

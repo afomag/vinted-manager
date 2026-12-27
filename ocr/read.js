@@ -84,9 +84,9 @@ async function recognize(blob, report,fast) {
     let fail;
     const failure = new Promise((_, reject) => {
       fail = reject;
-      timeout = setTimeout(() => reject(new Error('A leitura demorou demasiado. Recorta a imagem e tenta de novo.')), fast?14000:90000);
+      timeout = setTimeout(() => reject(new Error('A leitura demorou demasiado. Recorta a imagem e tenta de novo.')), fast?22000:90000);
     });
-    const creation = Tesseract.createWorker(fast?'eng':'por+eng', Tesseract.OEM.LSTM_ONLY, {
+    const creation = Tesseract.createWorker('por+eng', Tesseract.OEM.LSTM_ONLY, {
       corePath: asset('tesseract-core-lstm.wasm.js'),
       workerPath: asset('worker.min.js'),
       langPath: asset('.'),

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {report,dates,net,logChanges,cents} from '../public/finance.js';
+import {report,dates,net,logChanges,cents,alerts,salesCsv,today} from '../public/finance.js';
 const items=[
  {fields:{stage:'Reservado',price:'23',cost:'10.10'}},
  {fields:{stage:'Comprado',price:'32'}},
@@ -17,3 +17,7 @@ assert.deepEqual(dates('2026-01',3),['2025-11','2025-12','2026-01']);
 logChanges(items[0]);logChanges(items[0]);items[0].fields.price='12';logChanges(items[0]);
 assert.equal(items[0].history.length,2);assert.equal(items[0].history[1].price,1200);
 items[2].fields.stage='Em stock';assert.equal(report(items,'2026-01').profit,-100);
+const aged=[{fields:{stage:'Em stock',boughtOn:'2020-01-01',price:'10'}},{fields:{stage:'Anunciado'}},{fields:{stage:'Vendido',soldOn:today().slice(0,7)+'-02',sale:'12'}}];
+const notice=alerts(aged,today().slice(0,7));
+assert.equal(notice.old.length,1);assert.equal(notice.unpriced.length,1);assert.equal(notice.missing.length,1);
+assert.match(salesCsv([{fields:{stage:'Vendido',soldOn:'2026-01-03',name:'Casaco, azul',brand:'A',cost:'10',sale:'20',fees:'1'}}]),/2026-01-03,"Casaco, azul",A,10,20,1,9.00/);
