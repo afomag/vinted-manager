@@ -13,6 +13,7 @@ uploads/
 *.key
 *acervo*.json
 !.openai/hosting.json
+.model-cache/
 
 .openai/
 public/img/

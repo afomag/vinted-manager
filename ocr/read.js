@@ -43,12 +43,12 @@ function labelFields(text) {
   return { text, brand, size, material: material.charAt(0).toUpperCase() + material.slice(1) };
 }
 
-async function preparePhoto(blob) {
+async function preparePhoto(blob,fast) {
   if (!(blob instanceof Blob) || !blob.size) throw new Error('Escolhe uma fotografia ou captura válida.');
   const photo = await createImageBitmap(blob);
   try {
     const canvas = document.createElement('canvas');
-    const scale = Math.min(2, 2800 / Math.max(photo.width, photo.height),
+    const scale = fast ? Math.min(1.35,1750/Math.max(photo.width,photo.height)) : Math.min(2, 2800 / Math.max(photo.width, photo.height),
       Math.sqrt(4600000 / (photo.width * photo.height)), Math.max(1, 1500 / photo.width));
     canvas.width = Math.max(1, Math.round(photo.width * scale));
     canvas.height = Math.max(1, Math.round(photo.height * scale));
@@ -57,15 +57,26 @@ async function preparePhoto(blob) {
     context.fillRect(0, 0, canvas.width, canvas.height);
     context.imageSmoothingQuality = 'high';
     context.drawImage(photo, 0, 0, canvas.width, canvas.height);
+    if(fast){
+      // Reduce patterned backgrounds before running sparse text recognition.
+      const image=context.getImageData(0,0,canvas.width,canvas.height);
+      const data=image.data;
+      // Mask low-contrast textures, keeping shapes on bright label stock.
+      for(let i=0;i<data.length;i+=4){
+        const light=data[i]*.25+data[i+1]*.6+data[i+2]*.15;
+        data[i]=data[i+1]=data[i+2]=light>180?Math.min(255,(light-180)*7+150):Math.max(0,(light-150)*5);
+      }
+      context.putImageData(image,0,0);
+    }
     return canvas;
   } finally {
     photo.close();
   }
 }
 
-async function recognize(blob, report) {
+async function recognize(blob, report,fast) {
   report(0);
-  const photo = await preparePhoto(blob);
+  const photo = await preparePhoto(blob,fast);
   report(0.06);
   let worker;
   let timeout;
@@ -73,9 +84,9 @@ async function recognize(blob, report) {
     let fail;
     const failure = new Promise((_, reject) => {
       fail = reject;
-      timeout = setTimeout(() => reject(new Error('A leitura demorou demasiado. Recorta a imagem e tenta de novo.')), 90000);
+      timeout = setTimeout(() => reject(new Error('A leitura demorou demasiado. Recorta a imagem e tenta de novo.')), fast?14000:90000);
     });
-    const creation = Tesseract.createWorker('por+eng', Tesseract.OEM.LSTM_ONLY, {
+    const creation = Tesseract.createWorker(fast?'eng':'por+eng', Tesseract.OEM.LSTM_ONLY, {
       corePath: asset('tesseract-core-lstm.wasm.js'),
       workerPath: asset('worker.min.js'),
       langPath: asset('.'),
@@ -104,8 +115,8 @@ async function recognize(blob, report) {
 
 // Avoid overlapping memory-heavy WebAssembly workers on mobile devices.
 let queue = Promise.resolve();
-export async function readPhoto(blob, onProgress = () => {}) {
-  const job = queue.then(() => recognize(blob, onProgress));
+export async function readPhoto(blob, onProgress = () => {},fast=false) {
+  const job = queue.then(() => recognize(blob, onProgress,fast));
   queue = job.catch(() => {});
   return job;
 }

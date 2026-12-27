@@ -111,6 +111,7 @@ export function studio(item, controls) {
     notice();
     for(const el of $$('input,textarea',area)){
       el.oninput=()=>{
+        delete item.autoText;
         d.title=$('#listingTitle').value;d.description=$('#listingBody').value;
         item.reviewed=false;change(item);status();notice();
       };

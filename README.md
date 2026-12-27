@@ -29,3 +29,13 @@ O painel calcula a faturação do mês pela data e pelo preço efetivo da venda.
 O stock é o atual, mesmo ao consultar meses anteriores. O capital corresponde ao custo das peças por vender e o valor potencial usa os preços anunciados. Os totais parciais indicam quantas peças não têm valores. As fichas anteriores começam em stock. A duração média usa apenas vendas com data de compra conhecida.
 
 Em Inventário, abre Gerir para registar uma venda, a localização, o fornecedor, uma referência interna e comprovativos em imagem. Os comprovativos ficam separados da galeria do anúncio e só entram na cópia privada do inventário. O histórico mantém as últimas 250 alterações de estado e preço por peça desde a ativação. As novas propriedades usam o JSON da ficha existente. Não é necessária migração de dados.
+
+## Reconhecimento automático
+
+Carrega primeiro uma fotografia do artigo inteiro e junta uma imagem nítida da etiqueta. A análise começa depois de guardar as fotos. Podes pará-la ou voltar a usar **Analisar fotos** na ficha. O processamento de reconhecimento corre no navegador. Nenhuma foto é enviada a serviços externos de reconhecimento. As fotografias continuam a ser guardadas no inventário privado.
+
+O leitor procura texto junto de códigos de barras, lê até duas faixas de referências e até três fotos com mais contraste com Tesseract. Combina palavras, marcas e códigos conhecidos e pode reutilizar os dados de produto de uma referência já registada. Se faltar o tipo de artigo, usa MobileNet V1 com TensorFlow.js e WebAssembly sobre a primeira imagem. A primeira utilização pode descarregar cerca de 19 MB de recursos visuais do próprio Acervo, além do leitor de texto. O modelo identifica uma seleção de categorias. Nem todos os produtos e logótipos são reconhecíveis.
+
+Os resultados são sugestões editáveis. O sistema preenche campos vazios, preserva textos manuais e não estima estado, preço ou autenticidade. Se só reconhecer a marca ou o tamanho, completa o nome e gera o rascunho. Confirma os dados e retira da seleção fotos com informações pessoais ou números de série antes de exportar.
+
+O primeiro build requer ligação para obter os pesos públicos MobileNet 1.0 224 do armazenamento do TensorFlow. O build verifica o conteúdo e guarda os ficheiros em .model-cache, fora do Git. As versões seguintes reutilizam a cópia local. A licença e a atribuição acompanham os recursos no diretório ocr.

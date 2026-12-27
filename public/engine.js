@@ -41,6 +41,7 @@ export function draft(fields = {}) {
   const description = [
     article,
     [
+      ['Referência', fields.model],
       ['Tamanho', fields.size],
       ['Cor', fields.color],
       ['Material', fields.material],

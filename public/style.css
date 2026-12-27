@@ -198,3 +198,11 @@ dialog .spread{flex-wrap:nowrap}
 @media(min-width:1000px){#album{position:sticky;top:16px}}
 @media(max-width:850px){.desk{grid-template-columns:1fr;gap:18px}.trail{margin-bottom:16px}.desk,#showcase{max-width:550px;margin:auto}.print{aspect-ratio:1.16;background:#eae6df}.strip{margin:8px 0;gap:8px}.strip button{min-width:36px}.listing h1{margin:10px 0}.offer{gap:10px}.offer span{padding-left:10px}.viewTabs{margin:10px 0;gap:22px}.exportBar button{padding:0 9px;font-size:.87rem}.included{font-size:.8rem}.photoCaption{padding:32px 13px 10px}.listing h1{font-size:clamp(2.6rem,10vw,3.8rem)}.trail{font-size:.82rem}.trail #saveState{font-size:.8rem}.draftLine{margin-top:10px}.listing .overline{font-size:.75rem}.print .iconBtn,.photoTag{top:12px}.photoTag{left:12px}.print .iconBtn{right:12px}}
 @media(max-width:500px){.print{aspect-ratio:1.02}.tools .ghost{padding:0 4px}.tools{gap:0}.trail .row{gap:4px}.offer strong{font-size:1.34rem}.viewTabs{justify-content:space-between;gap:5px}.exportBar{gap:7px}.exportBar button{padding:0 6px}.desk{gap:10px}}
+.scanBox{background:#edf1eb;border:1px solid #d6e0d5;color:#24493e;padding:13px 20px 17px;border-radius:13px;margin:0 0 25px}
+.scanRow{display:flex;align-items:center;gap:10px}
+.scanRow strong{font-size:1rem;font-weight:600;letter-spacing:-.02em}
+.scanRow button{margin-left:auto;min-height:36px;padding:0 8px;flex-shrink:0;color:#24493e}
+.scanBox p{font-size:.92rem;color:#425b50}
+.scanBox .link{margin:8px 0 0;color:#24493e}
+.scanBox progress{accent-color:#346450;width:100%;height:8px;display:block;margin:11px 0 0}
+@media(max-width:600px){.scanBox{padding:10px 12px 14px}.scanRow{gap:7px}.scanRow button{font-size:.82rem;padding:0 4px}.scanRow button svg{display:none}.scanRow strong{font-size:.91rem}.scanBox p{font-size:.85rem}}

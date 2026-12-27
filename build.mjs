@@ -48,3 +48,5 @@ const symbols = await Promise.all(icons.map(async name => {
 }));
 await writeFile(out+'/icons.svg', '<svg xmlns="http://www.w3.org/2000/svg">'+symbols.join('')+'</svg>');
 await build({entryPoints:['server/worker.js'], platform:'browser',format:'esm',target:'es2022',bundle:true,outfile:'dist/server/index.js'});
+import {vision} from './model.mjs';
+await vision(out);

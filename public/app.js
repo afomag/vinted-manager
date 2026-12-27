@@ -1,3 +1,5 @@
+import {recognizeBatch} from './scan.js';
+import {applyResult} from './identify.js';
 import {dashboard,inventoryView,manage} from './business.js';
 import {logChanges,net,sold} from './finance.js';
 import {studio,included} from './studio.js';
@@ -23,6 +25,73 @@ let current=null;
 let selected=null;
 let priceOnly={fields:{},comparables:[]};
 let uploading=false;
+const scans=new WeakMap();
+const labels={name:'Produto',brand:'Marca',model:'Referência',category:'Categoria',size:'Tamanho',material:'Material',color:'Cor'};
+function scanPanel(item){
+  const area=$('#scanPanel');
+  if(!area||current!==item)return;
+  const job=scans.get(item);
+  if(!item.photos.length){area.replaceChildren();return;}
+  const title=job?.running?job.label:job?.title||'Reconhecimento automático';
+  const detail=job?.running?'A análise é feita neste dispositivo. Podes continuar a editar.':job?.detail||'Adiciona uma foto nítida da etiqueta ou da embalagem.';
+  area.innerHTML='<div class="scanBox"><div class="scanRow">'+icon(job?.done?'circle-check':'scan-line')+'<strong>'+esc(title)+'</strong>'+
+    (job?.running?button('stopScan','Parar','','ghost'):button('rescan','Analisar fotos','scan-text','ghost'))+
+    '</div><p>'+esc(detail)+'</p>'+(job?.running?'<progress max="1" value="'+job.value+'"></progress>':'')+
+    (job?.done&&item.draft&&!blocked(item)?button('draftJump','Ver rascunho','file-text','link'):'')+'</div>';
+}
+async function scan(item,photos){
+  const before=scans.get(item);
+  if(before?.running)before.running=false;
+  const job={running:true,label:'A preparar as fotos',value:0,touched:new Set()};
+  scans.set(item,job);scanPanel(item);
+  const active=()=>scans.get(item)===job&&job.running&&pieces.includes(item)&&photos.every(p=>item.photos.includes(p.id));
+  const progress=(label,value)=>{job.label=label;job.value=value;scanPanel(item);};
+  try{
+    const files=[];
+    for(const entry of photos){
+      if(!active())return;
+      if(entry.blob)files.push(entry.blob);
+      else {
+        const response=await fetch(photoUrl(item,entry.id));
+        if(response.ok)files.push(await response.blob());
+      }
+    }
+    if(!files.length)throw Error('Fotos indisponíveis');
+    const catalog=pieces.filter(i=>i!==item&&!blocked(i)).map(i=>i.fields);
+    const result=await recognizeBatch(files,catalog,progress,active);
+    if(!active()||!result)return;
+    const {changed,conflict}=applyResult(item,result,job.touched);
+    if(item.autoText&&item.draft&&(item.draft.title!==item.autoText.title||item.draft.description!==item.autoText.description))delete item.autoText;
+    job.done=changed.length>0;
+    job.title=conflict?'Dados diferentes da ficha':job.done?result.source+' · '+changed.length+(changed.length===1?' campo preenchido':' campos preenchidos'):
+      Object.keys(result.fields).length?'Ficha preservada':'Sem identificação segura';
+    job.detail=conflict?'A marca ou a referência é diferente. Confirma se as fotos são da mesma peça.':job.done?
+      changed.map(k=>labels[k]).join(' · ')+'. '+(item.draft?'Revê os dados e o texto antes de publicar.':'Completa o nome da peça e revê os dados.'):
+      Object.keys(result.fields).length?'Os campos reconhecidos já estavam preenchidos.':
+      result.failures?'A leitura ficou incompleta. Tenta novamente com a etiqueta em destaque.':'Adiciona uma foto da etiqueta ou preenche a ficha manualmente.';
+    if(job.done){
+      if(current===item&&$('#details')){
+        for(const key of changed){
+          const el=$('#details [name="'+key+'"]');
+          if(el)el.value=item.fields[key];
+        }
+        $('#heading').textContent=item.fields.name||'Nova peça';
+        if(item.draft)$('[data-act=generate]').innerHTML=icon('refresh-cw')+'Atualizar rascunho';
+        summary();renderDraft();
+      }
+      await save(item);
+      if(current===item&&$('#showcase'))present(item);
+    }
+  }catch{job.title='Análise indisponível';job.detail='As fotos continuam guardadas. Tenta de novo ou preenche os dados à mão.';}
+  finally{
+    if(scans.get(item)===job){job.running=false;scanPanel(item);}
+  }
+}
+function stopScan(item){
+  const job=scans.get(item);
+  if(job)job.running=false;
+  scans.delete(item);scanPanel(item);
+}
 
 let savedError='';
 const pending=new Map();
@@ -92,7 +161,7 @@ window.addEventListener('beforeunload',event=>{
 document.addEventListener('visibilitychange',()=>{if(document.hidden)flush();});
 function hero(){
   return '<section class="hero" id="drop">'+
-    '<div class="copy"><h1>Nova <em>peça</em></h1><p>Adiciona as fotos de uma peça para preparar o anúncio e comparar preços na Vinted.</p>'+
+    '<div class="copy"><h1>Nova <em>peça</em></h1><p>Carrega as fotos da peça e da etiqueta. O Acervo identifica o artigo e prepara o rascunho.</p>'+
     '<div class="actions">'+button('upload','Adicionar fotos','image-plus','dark')+button('startPrice','Ver preços primeiro','','ghost')+'</div></div>'+
     '<div class="stack" aria-hidden="true"><img src="/img/jeans.webp" alt=""><img src="/img/shoes.webp" alt=""><img src="/img/jacket.webp" alt=""></div></section>';
 }
@@ -138,12 +207,13 @@ function openEditor(item){
   const f=item.fields;
   root.innerHTML='<div class="spread topline"><a href="'+(item.example?'#inicio':'#inventario')+'" class="row small">'+icon('chevron-left')+(item.example?'Exemplos':'Inventário')+'</a><span id="saveState" class="small"></span></div>'+
     '<h1 class="editorTitle" id="heading">'+esc(f.name||'Nova peça')+'</h1>'+
+    '<div id="scanPanel" aria-live="polite"></div>'+
     '<div class="editor"><section id="gallery"></section><div>'+
     '<section><div class="spread topline"><h3>Dados da peça</h3>'+button('prices','Comparar preços','chart-no-axes-column','ghost')+'</div>'+
     '<form class="fields" id="details"><div class="full">'+field('name','Peça e modelo',f.name,'Ex. Casaco bomber','text','maxlength="110" required')+'</div>'+
     field('brand','Marca',f.brand,'Marca')+field('category','Categoria',f.category,'Roupa, áudio, acessórios…')+
-    (f.model?field('model','Referência',f.model):field('size','Tamanho',f.size,'Se aplicável'))+
-    field('color','Cor',f.color,'Ex. Azul')+(f.model?'':field('material','Material',f.material,'Se aplicável'))+conditionSelect(f.condition)+
+    field('model','Referência',f.model,'Se aplicável')+field('color','Cor',f.color,'Ex. Azul')+
+    field('size','Tamanho',f.size,'Se aplicável')+field('material','Material',f.material,'Se aplicável')+conditionSelect(f.condition)+
     select('eligibility','Destino',f.eligibility||'listing',[['listing','Preparar anúncio'],['private','Só inventário']])+
     '<label class="full">Detalhes e defeitos<textarea rows="3" maxlength="1600" name="details" placeholder="Ex. 54 cm de axila a axila. Desgaste ligeiro nos punhos.">'+esc(f.details)+'</textarea></label>'+
     '<div class="full small">Reserva as réplicas e as peças de autenticidade incerta ao inventário privado.</div></form></section>'+
@@ -155,17 +225,22 @@ function openEditor(item){
     (!item.example?'<div class="toolbar">'+button('removePiece','Eliminar peça','trash-2','ghost')+'</div>':'')+
     '</div></div>';
   const update=e=>{
+    scans.get(item)?.touched.add(e.target.name);
     f[e.target.name]=e.target.value;
     if(e.target.name==='name')$('#heading').textContent=f.name||'Nova peça';
     if(['name','brand','size'].includes(e.target.name)) delete item.query;
-    if(!['price','cost'].includes(e.target.name)&&item.draft) item.stale=true;
+    if(!['price','cost'].includes(e.target.name)&&item.draft){
+      if(item.autoText&&!item.stale&&!item.reviewed&&!blocked(item)&&f.name?.trim()){
+        item.draft=draft(f);item.autoText={...item.draft};
+      }else item.stale=true;
+    }
     item.reviewed=false;
     change(item);summary();renderDraft();
   };
   $('#details').oninput=update;
   $('#financial').oninput=update;
   $('#details').onsubmit=e=>{e.preventDefault();generate();};
-  renderGallery();summary();renderDraft();showSave(item);
+  renderGallery();scanPanel(item);summary();renderDraft();showSave(item);
   window.scrollTo(0,0);
 }
 function summary(){
@@ -192,7 +267,7 @@ function renderGallery(){
     (item.example?'<p class="note">Exemplo com imagem ilustrativa e dados de demonstração. As alterações são temporárias.</p>':
       '<div class="actions">'+(!isCover?button('cover','Usar como capa','star'):'')+button('ocr','Ler etiqueta','scan-text')+iconButton('camera','Fotografar','camera')+iconButton('downloadPhoto','Descarregar foto','download')+iconButton('removePhoto','Retirar foto','trash-2')+'</div>'+
       '<p class="small" style="margin-top:10px">Seleciona a foto da etiqueta para ler a marca, o tamanho e o material.</p>'):
-    '<div class="feature" id="drop"><div class="empty">'+icon('images','large')+'<h2>Fotografias</h2><p>Carrega todas as fotos desta peça de uma vez.</p><div class="actions">'+button('upload','Adicionar fotos','image-plus','dark')+button('camera','Fotografar','camera')+'</div></div></div>';
+    '<div class="feature" id="drop"><div class="empty">'+icon('images','large')+'<h2>Fotografias</h2><p>Começa pela peça inteira e junta uma foto da etiqueta. O Acervo prepara a ficha e o anúncio automaticamente.</p><div class="actions">'+button('upload','Adicionar fotos','image-plus','dark')+button('camera','Fotografar','camera')+'</div></div></div>';
   if(item.example==='jacket')gallery.insertAdjacentHTML('beforeend','<p class="note">Os dois preços são de anúncios consultados em 27/12/2026. A disponibilidade e o preço podem mudar.</p>');
   wireDrop();
 }
@@ -208,6 +283,7 @@ function renderDraft(){
     '<div id="draftNote"></div><div class="actions block">'+button('review',item.reviewed?'Reabrir revisão':'Marcar como revista','check','dark')+
     button('copyAll','Copiar tudo','copy')+(!item.example?button('show','Abrir anúncio e ZIP','download','accent'):'')+'</div></div>';
   const onEdit=()=>{
+    delete item.autoText;
     d.title=$('#draftTitle').value;
     d.description=$('#draftBody').value;
     item.reviewed=false;
@@ -233,6 +309,7 @@ async function generate(force=false){
   if(item.draft&&!force){
     dialog('Atualizar o texto?','<p>O novo texto substitui as alterações que fizeste no título e na descrição.</p><div class="actions">'+button('close','Cancelar')+button('replace','Atualizar rascunho','','dark')+'</div>');return;
   }
+  delete item.autoText;
   item.draft=draft(item.fields);
   item.reviewed=false;
   item.stale=false;
@@ -291,6 +368,7 @@ async function addPhotos(files){
   uploading=true;
   const errors=[];
   const oldCover=item.cover;
+  const uploaded=[];
   let added=0;
   try{
     for(const [index,file] of files.entries()){
@@ -300,6 +378,7 @@ async function addPhotos(files){
         const id=crypto.randomUUID();
         await api(photoUrl(item,id),'PUT',blob);
         item.photos.push(id);
+        uploaded.push({id,blob});
         item.reviewed=false;
         item.cover??=id;
         added++;
@@ -312,6 +391,9 @@ async function addPhotos(files){
     if(added){
       await save(item);
       if(item.error) return;
+      const previous=scans.get(item);
+      const batch=previous?.running?item.photos.filter(id=>id!==item.alternative).map(id=>uploaded.find(p=>p.id===id)||{id}):uploaded;
+      void scan(item,batch);
     }
     toast(errors.length?errors.length+' por guardar. '+errors[0]:(added===1?'Foto guardada.':added+' fotos guardadas.'));
   }finally{uploading=false;}
@@ -342,7 +424,7 @@ async function labelScan(){
 }
 function help(){
   dialog('Como usar o Acervo','<p>No Inventário, usa Gerir para registar a compra, o local, as despesas e a venda. As vendas contam desde o estado Vendido, pela data e pelo preço finais. Enviado e Concluído mantêm a mesma venda.</p><p>O painel desconta o custo de compra e as despesas registadas por peça. O stock é atual, inclui reservas e soma apenas os valores conhecidos. O tempo médio usa as datas de compra e venda disponíveis.</p><p>Em Preços podes comparar anúncios antes de fotografar. Abre a pesquisa na Vinted e traz uma captura ou o texto dos resultados. A mediana usa apenas os preços que adicionares.</p>'+
-    '<p>Em Estúdio, adiciona as fotos de uma peça. Escolhe uma capa, seleciona a etiqueta e toca em Ler etiqueta. Revê os dados e gera o rascunho. Copia o título e a descrição para a Vinted.</p>'+
+    '<p>Carrega a foto da peça inteira primeiro e junta uma etiqueta nítida. O Acervo procura referências e lê o texto mais visível. Se não encontrar o nome, tenta reconhecer a primeira imagem. Confirma sempre a sugestão, o estado e o preço. Em Editar ficha, usa Analisar fotos para repetir.</p>'+
     '<p>'+(local?'Nesta cópia local, o inventário fica neste computador.':'O teu inventário e as fotos ficam no alojamento privado do Acervo, acessível com a tua conta.')+' A leitura de texto corre no navegador. Podes exportar uma cópia no Inventário.</p>'+
     '<p class="small">As imagens de exemplo são ilustrações geradas. A Vinted exige fotos próprias do artigo real. <a href="https://www.vinted.pt/help/1120-sprzedaz-komercyjna" rel="noopener noreferrer" target="_blank">Regras de venda comercial</a>.</p>'+
     '<div class="actions">'+button('close','Fechar','','dark')+'</div>');
@@ -360,14 +442,18 @@ async function action(key){
 
     case 'cover':if(!included(item).includes(selected))return toast('A foto é privada.');item.reviewed=false;item.cover=selected;save(item);renderGallery();break;
     case 'zoom':dialog('Fotografia','<img alt="Foto selecionada" src="'+photoUrl(item,selected)+'">');break;
+    case 'draftJump':$('#draft').scrollIntoView({behavior:'smooth'});break;
+    case 'stopScan':stopScan(item);break;
+    case 'rescan':void scan(item,item.photos.filter(id=>id!==item.alternative).map(id=>({id})));break;
     case 'removePhoto':
+      stopScan(item);
       item.photos=item.photos.filter(id=>id!==selected);
       if(selected===item.cover)item.cover=included(item)[0]||null;
       if(selected===item.original)delete item.original;
       if(selected===item.alternative)delete item.alternative;
       item.reviewed=false;
       selected=item.cover;
-      save(item);renderGallery();break;
+      save(item);renderGallery();scanPanel(item);break;
     case 'downloadPhoto':{
       const response=await fetch(photoUrl(item,selected));
       if(!response.ok)throw new Error('Foto indisponível.');
@@ -394,7 +480,7 @@ async function action(key){
       dialog('Eliminar peça?','<p>Esta ação elimina a ficha, as fotos e o rascunho de «'+esc(named(item))+'».</p><div class="actions">'+button('close','Cancelar')+button('deleteConfirmed','Eliminar peça','trash-2','accent')+'</div>');break;
     case 'deleteConfirmed':
       if(uploading)return toast('Aguarda que as fotos terminem de carregar.');
-      d.close();await flush();
+      stopScan(item);d.close();await flush();
       if(item.revision)await api('/api/items/'+item.id+'?revision='+item.revision,'DELETE');
       pieces=pieces.filter(i=>i!==item);
       location.hash=targets.inventory;break;
@@ -411,6 +497,7 @@ document.addEventListener('click',async e=>{
     if(b.dataset.manage){
       await flush();
       const item=pieces.find(i=>i.id===b.dataset.manage);
+      if(scans.get(item)?.running)stopScan(item);
       if(!item||item.error||uploading)return toast('Aguarda que a ficha fique guardada.');
       manage(item,business);
     }

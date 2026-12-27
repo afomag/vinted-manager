@@ -1,3 +1,7 @@
+TensorFlow.js, WebAssembly backend and MobileNet V1 (TensorFlow Authors, Apache License 2.0)
+https://github.com/tensorflow/tfjs and https://github.com/tensorflow/models/tree/master/research/slim/nets/mobilenet
+The MobileNet V1 1.0 224 weights are repacked in larger shards without changing their values.
+
 Local OCR components
 
 Tesseract.js 7.0.0 (https://github.com/naptha/tesseract.js)
