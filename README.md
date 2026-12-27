@@ -21,3 +21,11 @@ O protótipo original usava IndexedDB. A versão atual mantém os dados da aplic
 O estúdio permite editar e copiar o texto, rever preços e descarregar um ZIP com a capa em primeiro lugar. Os ficheiros privados ficam fora da seleção. Cada exportação é montada em memória no navegador. A fotografia original deve representar o artigo à venda. Guarda as variantes geradas apenas para comparação privada.
 
 O serviço opcional de entrega inicial admite apenas a criação de uma ficha num espaço separado. Requer as variáveis secretas ACERVO_DROP_ID, ACERVO_DROP_OWNER e ACERVO_DROP_SECRET no servidor, além do controlo de acesso do alojamento privado. A gravação fecha após a criação da ficha. Só a conta do destinatário pode consultar e editar a entrega. Preserva o identificador e o destinatário entre versões. A exportação e a importação de inventário permitem migrar a ficha.
+
+## Painel e inventário
+
+O painel calcula a faturação do mês pela data e pelo preço efetivo da venda. Os estados Vendido, Enviado e Concluído contam uma única vez por peça. Voltar a um estado anterior a Vendido retira a venda do relatório. O lucro desconta a compra e as despesas adicionais de cada venda. Deixa o custo vazio se estiver por confirmar e indica zero se a peça foi oferecida. Sem o custo de todas as vendas, o lucro mensal fica por apurar. As despesas vazias contam como zero. Os cálculos usam cêntimos e não incluem impostos ou despesas gerais não registadas.
+
+O stock é o atual, mesmo ao consultar meses anteriores. O capital corresponde ao custo das peças por vender e o valor potencial usa os preços anunciados. Os totais parciais indicam quantas peças não têm valores. As fichas anteriores começam em stock. A duração média usa apenas vendas com data de compra conhecida.
+
+Em Inventário, abre Gerir para registar uma venda, a localização, o fornecedor, uma referência interna e comprovativos em imagem. Os comprovativos ficam separados da galeria do anúncio e só entram na cópia privada do inventário. O histórico mantém as últimas 250 alterações de estado e preço por peça desde a ativação. As novas propriedades usam o JSON da ficha existente. Não é necessária migração de dados.

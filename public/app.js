@@ -1,3 +1,5 @@
+import {dashboard,inventoryView,manage} from './business.js';
+import {logChanges,net,sold} from './finance.js';
 import {studio,included} from './studio.js';
 import { $, $$, icon, button, iconButton, escape as esc, euro, field, select, dialog, toast, api, copy, download } from './ui.js';
 import { draft, flagged } from './engine.js';
@@ -21,8 +23,7 @@ let current=null;
 let selected=null;
 let priceOnly={fields:{},comparables:[]};
 let uploading=false;
-let filter='Todas';
-let search='';
+
 let savedError='';
 const pending=new Map();
 const timers=new Map();
@@ -56,6 +57,7 @@ function save(item){
   if(!pieces.includes(item)) pieces.unshift(item);
   delete item.error;
   const job=(pending.get(item)||Promise.resolve()).then(async()=>{
+    logChanges(item);
     const {revision,updated}=await api('/api/items/'+item.id,'PUT',item);
     item.revision=revision;
     item.updated=updated;
@@ -125,25 +127,8 @@ function home(){
   root.innerHTML=hero()+(pieces.length?'<section class="section"><div class="spread"><h2>Peças recentes</h2><a class="link" href="#inventario">Ver inventário</a></div><div class="tiles">'+pieces.slice(0,4).map(card).join('')+'</div></section>':exampleSection());
   wireDrop();
 }
-function inventory(){
-  const states=['Todas','Em preparação','Rascunho','Revista','Só inventário'];
-  root.innerHTML='<div class="spread topline"><h1>Inventário</h1><div class="search">'+icon('search')+'<input id="find" placeholder="Procurar peças" aria-label="Procurar peças" value="'+esc(search)+'"></div></div>'+
-    '<div class="filters">'+states.map(s=>'<button data-state="'+s+'">'+s+'</button>').join('')+'</div><div id="results"></div>'+
-    '<div class="toolbar">'+button('export','Exportar inventário','download','ghost')+button('import','Importar cópia','upload','ghost')+'</div>';
-  function draw(){
-    const match=pieces.filter(i=>(filter==='Todas'||statusOf(i)===filter)&&[named(i),i.fields.brand,i.fields.size,i.fields.color].join(' ').toLowerCase().includes(search.toLowerCase().trim()));
-    $('#results').innerHTML=match.length?'<div class="tiles">'+match.map(card).join('')+'</div>':
-      '<div class="panel empty">'+icon('package-open','large')+'<h2>'+(pieces.length?'Sem resultados':'Ainda sem peças')+'</h2>'+
-      (pieces.length?button('reset','Limpar filtros'):button('manual','Nova peça','plus','dark'))+'</div>';
-    for(const b of $$('[data-state]')) {
-      b.classList.toggle('active',b.dataset.state===filter);
-      b.setAttribute('aria-pressed',String(b.dataset.state===filter));
-      b.onclick=()=>{filter=b.dataset.state;draw();};
-    }
-  }
-  $('#find').oninput=e=>{search=e.target.value;draw();};
-  draw();
-}
+const business={root,card,photoUrl,statusOf,route};
+function inventory(){inventoryView(pieces,business);}
 function openEditor(item){
   current=item;
   selected=item.cover||item.photos[0];
@@ -163,7 +148,7 @@ function openEditor(item){
     '<label class="full">Detalhes e defeitos<textarea rows="3" maxlength="1600" name="details" placeholder="Ex. 54 cm de axila a axila. Desgaste ligeiro nos punhos.">'+esc(f.details)+'</textarea></label>'+
     '<div class="full small">Reserva as réplicas e as peças de autenticidade incerta ao inventário privado.</div></form></section>'+
     '<div class="block"><div class="spread"><h3>Preço e margem</h3><span class="small" id="margin"></span></div><div class="fields" id="financial">'+
-    field('cost','Custo total (€)',f.cost,'0,00','number','min="0" step="0.01"')+field('price','Preço de venda (€)',f.price,'0,00','number','min="1" max="30000" step="0.01"')+
+    field('cost','Custo de compra (€)',f.cost,'0,00','number','min="0" step="0.01"')+field('price','Preço anunciado (€)',f.price,'0,00','number','min="1" max="30000" step="0.01"')+
     '</div><div id="method" class="small"></div></div><div id="restriction"></div>'+
     '<div class="toolbar" id="generateBar">'+button('generate',item.draft?'Atualizar rascunho':'Gerar rascunho','file-text','dark')+'</div>'+
     '<section id="draft"></section>'+
@@ -185,7 +170,8 @@ function openEditor(item){
 }
 function summary(){
   const f=current.fields;
-  $('#margin').textContent=f.price&&f.cost?'Margem bruta de '+euro(f.price-f.cost):'';
+  const value=net(f);
+  $('#margin').textContent=value===null?'':(sold(f)?'Lucro da venda · ':'Lucro estimado · ')+euro(value/100);
   const info=estimate(f,current.comparables);
   $('#method').textContent=info.median!==null&&!blocked(current)?
     (info.count?'Mediana de '+info.count+' anúncios':'Estimativa pelo preço original')+' · '+euro(info.median):'';
@@ -284,11 +270,12 @@ function navActive(page){
 async function route(){
   await flush();
   const [page,id]=location.hash.slice(1).split('/');
-  navActive(['inventario','precos'].includes(page)?page:'inicio');
+  navActive(!page?'painel':['painel','inventario','precos'].includes(page)?page:'inicio');
   const previous=current;
   current=null;
   pieces.sort((a,b)=>b.updated.localeCompare(a.updated));
-  if(page==='inventario')inventory();
+  if(!page||page==='painel')dashboard(pieces,business);
+  else if(page==='inventario')inventory();
   else if(page==='precos')prices(priceOnly);
   else if(page==='exemplo')demo(id);
   else if(page==='anuncio'&&pieces.some(item=>item.id===id))present(pieces.find(item=>item.id===id));
@@ -354,7 +341,7 @@ async function labelScan(){
   }catch{reading.textContent='A leitura falhou. Experimenta uma foto mais nítida da etiqueta.';}
 }
 function help(){
-  dialog('Como usar o Acervo','<p>Em Preços podes comparar anúncios antes de fotografar. Abre a pesquisa na Vinted e traz uma captura ou o texto dos resultados. A mediana usa apenas os preços que adicionares.</p>'+
+  dialog('Como usar o Acervo','<p>No Inventário, usa Gerir para registar a compra, o local, as despesas e a venda. As vendas contam desde o estado Vendido, pela data e pelo preço finais. Enviado e Concluído mantêm a mesma venda.</p><p>O painel desconta o custo de compra e as despesas registadas por peça. O stock é atual, inclui reservas e soma apenas os valores conhecidos. O tempo médio usa as datas de compra e venda disponíveis.</p><p>Em Preços podes comparar anúncios antes de fotografar. Abre a pesquisa na Vinted e traz uma captura ou o texto dos resultados. A mediana usa apenas os preços que adicionares.</p>'+
     '<p>Em Estúdio, adiciona as fotos de uma peça. Escolhe uma capa, seleciona a etiqueta e toca em Ler etiqueta. Revê os dados e gera o rascunho. Copia o título e a descrição para a Vinted.</p>'+
     '<p>'+(local?'Nesta cópia local, o inventário fica neste computador.':'O teu inventário e as fotos ficam no alojamento privado do Acervo, acessível com a tua conta.')+' A leitura de texto corre no navegador. Podes exportar uma cópia no Inventário.</p>'+
     '<p class="small">As imagens de exemplo são ilustrações geradas. A Vinted exige fotos próprias do artigo real. <a href="https://www.vinted.pt/help/1120-sprzedaz-komercyjna" rel="noopener noreferrer" target="_blank">Regras de venda comercial</a>.</p>'+
@@ -370,7 +357,7 @@ async function action(key){
     case 'startPrice':location.hash=targets.prices;break;
     case 'upload':$('#files').click();break;
     case 'camera':$('#camera').click();break;
-    case 'reset':search='';filter='Todas';inventory();break;
+
     case 'cover':if(!included(item).includes(selected))return toast('A foto é privada.');item.reviewed=false;item.cover=selected;save(item);renderGallery();break;
     case 'zoom':dialog('Fotografia','<img alt="Foto selecionada" src="'+photoUrl(item,selected)+'">');break;
     case 'removePhoto':
@@ -421,6 +408,12 @@ document.addEventListener('click',async e=>{
   if(!b)return;
   try{
     if(b.hasAttribute('data-new')){await flush();openEditor(fresh());}
+    if(b.dataset.manage){
+      await flush();
+      const item=pieces.find(i=>i.id===b.dataset.manage);
+      if(!item||item.error||uploading)return toast('Aguarda que a ficha fique guardada.');
+      manage(item,business);
+    }
     if(b.dataset.example)demo(b.dataset.example);
     if(b.dataset.piece)present(pieces.find(i=>i.id===b.dataset.piece));
     if(b.dataset.photo){selected=b.dataset.photo;renderGallery();}
@@ -449,7 +442,7 @@ async function exportAll(){
   const records=[];
   for(const item of pieces) {
     const photos=[];
-    for (const id of item.photos) {
+    for (const id of [...item.photos,...(item.receipts||[])]) {
       const response=await fetch(photoUrl(item,id));
       if(!response.ok)throw new Error('Uma foto não ficou disponível. Tenta novamente.');
       const blob=await response.blob();
@@ -459,7 +452,7 @@ async function exportAll(){
         reader.onerror=()=>reject(reader.error);
         reader.readAsDataURL(blob);
       });
-      photos.push({id,url});
+      photos.push({id,url,receipt:item.receipts?.includes(id)||false});
     }
     records.push({...item,photos});
   }
@@ -477,10 +470,12 @@ $('#import').onchange=async e=>{
       if(pieces.some(item=>item.id===entry.id))continue;
       if(!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(entry.id)||!Array.isArray(entry.photos))throw new Error('Identificador inválido.');
       const item={...fresh(),id:entry.id,fields:{},comparables:[],reviewed:!!entry.reviewed,stale:!!entry.stale};
-      for(const field of ['name','model','category','brand','size','color','material','condition','eligibility','details','cost','price','retail'])
+      for(const field of ['name','model','category','brand','size','color','material','condition','eligibility','details','cost','price','retail','stage','boughtOn','soldOn','sale','fees','minimum','supplier','location','sku'])
         item.fields[field]=String(entry.fields?.[field]||'');
       if(entry.draft)item.draft={title:String(entry.draft.title||''),description:String(entry.draft.description||'')};
       if(Array.isArray(entry.comparables))item.comparables=entry.comparables.slice(0,80).filter(r=>r&&typeof r==='object');
+      item.receipts=[];
+      item.history=Array.isArray(entry.history)?entry.history.slice(-250).filter(h=>h&&typeof h.when==='string'&&typeof h.stage==='string'):[];
       item.checks=Array.isArray(entry.checks)?entry.checks.map(c=>({text:String(c.text),hint:String(c.hint||''),done:!!c.done})):[];
       item.note=String(entry.note||'');
       item.sources=Array.isArray(entry.sources)?entry.sources.filter(r=>r?.url):[];
@@ -491,6 +486,7 @@ $('#import').onchange=async e=>{
         const id=crypto.randomUUID();
         await api(photoUrl(item,id),'PUT',blob);
         item.photos.push(id);
+        if(photo.receipt){item.photos.pop();item.receipts.push(id);continue;}
         if(photo.id===entry.cover)item.cover=id;
         if(entry.privatePhotos?.includes(photo.id))item.privatePhotos.push(id);
         if(entry.protectedPhotos?.includes(photo.id))item.protectedPhotos.push(id);
