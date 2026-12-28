@@ -6,6 +6,8 @@ import {logChanges,net,sold,salesCsv} from './finance.js';
 import {studio,included} from './studio.js';
 import { $, $$, icon, button, iconButton, escape as esc, euro, field, select, dialog, toast, api, copy, download } from './ui.js';
 import { draft, flagged, listingUrl, moveVisiblePhoto, reviewList, reviewPending } from './engine.js';
+import { writeListing } from './copy.js';
+import { retouchPhoto } from './retouch.js';
 import { readText, photoFile } from './photos.js';
 import { pricesView, wireMarket, conditionSelect, estimate } from './prices.js';
 
@@ -20,7 +22,7 @@ const comparisons=[
   {title:'Casaco castanho · M · Muito bom',price:13,url:'https://www.vinted.pt/items/10515016737-casaco'},
   {title:'Casaco de pele · M · Bom, fecho danificado',price:80,url:'https://www.vinted.pt/items/10512169883-casaco-pele-cabedal'}
 ];
-const config={web:false};
+const config={web:false,ai:{ready:false}};
 let pieces=[];
 let current=null;
 let selected=null;
@@ -106,7 +108,9 @@ async function scan(item,photos){
         summary();renderDraft();
       }
       await save(item);
+      if(item.draft&&!blocked(item)&&item.autoText)await refineDraft(item);
       if(current===item&&$('#showcase'))present(item);
+      else if(current===item&&$('#draft')){renderDraft();summary();}
     }
   }catch{job.title='Análise indisponível';job.detail='As fotos continuam guardadas. Tenta de novo ou preenche os dados à mão.';}
   finally{
@@ -235,7 +239,8 @@ function present(item,restore){
   const hash='#anuncio/'+item.id;
   const origin=enterPiece(hash,item);
   studio(item,{root,src:id=>photoUrl(item,id),change,save,edit:()=>openEditor(item),blocked,showSave,
-    origin,restore,compare:(tab,picked)=>compareItem(item,{tab,picked})});
+    origin,restore,compare:(tab,picked)=>compareItem(item,{tab,picked}),retouch:photo=>retouchItem(item,photo),
+    rewrite:()=>refineDraft(item,true),ai:config.ai});
 }
 function home(){
   const pending=pieces.filter(i=>!sold(i.fields)&&!blocked(i)&&!listingUrl(i.fields.listingUrl)&&(!i.reviewed||i.stale));
@@ -278,6 +283,7 @@ function openEditor(item){
     field('cost','Custo de compra (€)',f.cost,'0,00','number','min="0" step="0.01"')+field('price','Preço anunciado (€)',f.price,'0,00','number','min="1" max="30000" step="0.01"')+
     '</div><div id="method" class="small"></div></div><div id="restriction"></div>'+
     '<div class="toolbar" id="generateBar">'+button('generate',item.draft?'Atualizar rascunho':'Gerar rascunho','file-text','dark')+'</div>'+
+    '<p class="small" id="aiState">'+(config.ai?.ready?'A IA local pode escrever o título e a descrição.':'Sem IA local pronta, o Acervo usa um texto factual a partir da ficha.')+'</p>'+
     '<section id="draft"></section>'+
     (!item.example?'<div class="toolbar">'+button('removePiece','Eliminar peça','trash-2','ghost')+'</div>':'')+
     '</div></div>';
@@ -325,7 +331,7 @@ function renderGallery(){
     '<div class="thumbs">'+item.photos.map((id,i)=>'<button type="button" aria-pressed="'+(id===selected)+'" class="'+(id===selected?'selected':'')+'" data-photo="'+id+'" aria-label="Foto '+(i+1)+'"><img alt="" src="'+src(id)+'"></button>').join('')+
     (!item.example?iconButton('upload','Adicionar fotos','plus'):'')+'</div>'+
     (item.example?'<p class="note">Exemplo com imagem ilustrativa e dados de demonstração. As alterações são temporárias.</p>':
-      '<div class="actions">'+(!isCover?button('cover','Usar como capa','star'):'')+iconButton('moveLeft','Mover foto para a esquerda','chevron-left')+iconButton('moveRight','Mover foto para a direita','chevron-right')+button('ocr','Ler etiqueta','scan-text')+iconButton('camera','Fotografar','camera')+iconButton('downloadPhoto','Descarregar foto','download')+iconButton('removePhoto','Retirar foto','trash-2')+'</div>'+
+      '<div class="actions">'+(!isCover?button('cover','Usar como capa','star'):'')+iconButton('moveLeft','Mover foto para a esquerda','chevron-left')+iconButton('moveRight','Mover foto para a direita','chevron-right')+button('ocr','Ler etiqueta','scan-text')+button('retouch','Melhorar foto','sun')+iconButton('camera','Fotografar','camera')+iconButton('downloadPhoto','Descarregar foto','download')+iconButton('removePhoto','Retirar foto','trash-2')+'</div>'+
       '<p class="small" style="margin-top:10px">Seleciona a foto da etiqueta para ler a marca, o tamanho e o material.</p>'):
     '<div class="feature" id="drop"><div class="empty">'+icon('images','large')+'<h2>Fotografias</h2><p>Começa pela peça inteira e junta uma foto da etiqueta. O Acervo prepara a ficha e o anúncio automaticamente.</p><div class="actions">'+button('upload','Adicionar fotos','image-plus','dark')+button('camera','Fotografar','camera')+'</div></div></div>';
   if(item.example==='jacket')gallery.insertAdjacentHTML('beforeend','<p class="note">Os dois preços são de anúncios consultados em 27/12/2026. A disponibilidade e o preço podem mudar.</p>');
@@ -366,6 +372,43 @@ function renderDraft(){
   $('#draftTitle').oninput=onEdit;
   $('#draftBody').oninput=onEdit;
 }
+async function refreshAi(){
+  try{config.ai=await api('/api/ai/status');}
+  catch{config.ai={ready:false};}
+  const note=$('#aiState');
+  if(note)note.textContent=config.ai?.ready?'A IA local pode escrever o título e a descrição.':'Sem IA local pronta, o Acervo usa um texto factual a partir da ficha.';
+}
+async function refineDraft(item,force=false){
+  if(!item?.fields?.name?.trim()||blocked(item))return;
+  if(!force&&item.draft&&item.autoText&&(item.draft.title!==item.autoText.title||item.draft.description!==item.autoText.description))return;
+  await refreshAi();
+  if(config.ai?.ready)toast('A IA local está a escrever o anúncio…');
+  const written=await writeListing(item.fields,config.ai);
+  if(item.draft){
+    item.draft.title=written.title;
+    item.draft.description=written.description;
+  }else item.draft={title:written.title,description:written.description};
+  item.autoText={title:item.draft.title,description:item.draft.description};
+  item.reviewed=false;
+  item.stale=false;
+  item.checks=reviewList(item.checks);
+  await save(item);
+}
+async function retouchItem(item,photo){
+  if(!item||item.example||!photo)return;
+  toast('A melhorar a fotografia neste dispositivo…');
+  const response=await fetch(photoUrl(item,photo));
+  if(!response.ok)throw new Error('Foto indisponível.');
+  const blob=await retouchPhoto(await response.blob());
+  const id=crypto.randomUUID();
+  await api(photoUrl(item,id),'PUT',blob);
+  item.photos.push(id);
+  item.labels={...(item.labels||{}),[id]:'Edição de luz'};
+  item.reviewed=false;
+  await save(item);
+  toast('Edição guardada. A fotografia original continua no inventário.');
+  return id;
+}
 async function generate(force=false){
   const item=current;
   if(blocked(item))return;
@@ -378,7 +421,8 @@ async function generate(force=false){
     dialog('Atualizar o texto?','<p>O novo texto substitui as alterações que fizeste no título e na descrição.</p><div class="actions">'+button('close','Cancelar')+button('replace','Atualizar rascunho','','dark')+'</div>');return;
   }
   delete item.autoText;
-  item.draft=draft(item.fields);
+  await refineDraft(item,true);
+  if(!item.draft)item.draft=draft(item.fields);
   item.checks=reviewList(item.checks);
   item.reviewed=false;
   item.stale=false;
@@ -530,7 +574,8 @@ async function labelScan(){
 function help(){
   dialog('Como usar o Acervo','<p>No Inventário, usa Gerir para registar a compra, o local, as despesas e a venda. As vendas contam desde o estado Vendido, pela data e pelo preço finais. Enviado e Concluído mantêm a mesma venda.</p><p>O painel desconta o custo de compra e as despesas registadas por peça. O stock é atual, inclui reservas e soma apenas os valores conhecidos. O tempo médio usa as datas de compra e venda disponíveis.</p><p>Em Preços podes comparar anúncios antes de fotografar. Abre a pesquisa na Vinted e traz uma captura ou o texto dos resultados. A mediana usa apenas os preços que adicionares.</p>'+
     '<p>Carrega a foto da peça inteira primeiro e junta uma etiqueta nítida. O Acervo procura referências e lê o texto mais visível. Se não encontrar o nome, tenta reconhecer a primeira imagem. Confirma sempre a sugestão, o estado e o preço. Em Editar ficha, usa Analisar fotos para repetir.</p>'+
-    '<p>'+(local?'Nesta cópia local, o inventário fica neste computador.':'O teu inventário e as fotos ficam no alojamento privado do Acervo, acessível com a tua conta.')+' A leitura de texto corre no navegador. Podes exportar uma cópia no Inventário.</p>'+
+    '<p>O título e a descrição podem ser escritos pela IA local neste computador. A melhoria de fotografias corrige luz, enquadramento e, quando o fundo é uniforme, um fundo claro. A fotografia original permanece no inventário. Confirma sempre o texto e as fotos antes de publicar.</p>'+
+    '<p>'+(local?'Nesta cópia local, o inventário fica neste computador.':'O teu inventário e as fotos ficam no alojamento privado do Acervo, acessível com a tua conta.')+' A leitura de texto e a melhoria de fotografias correm no navegador. Podes exportar uma cópia no Inventário.</p>'+
     '<p class="small">As imagens de exemplo são ilustrações geradas. A Vinted exige fotos próprias do artigo real. <a href="https://www.vinted.pt/help/1120-sprzedaz-komercyjna" rel="noopener noreferrer" target="_blank">Regras de venda comercial</a>.</p>'+
     '<div class="actions">'+button('close','Fechar','','dark')+'</div>');
 }
@@ -574,6 +619,11 @@ async function action(key){
       download(blob,named(item)+'.'+blob.type.split('/')[1]);break;
     }
     case 'ocr':await labelScan();break;
+    case 'retouch':{
+      const id=await retouchItem(item,selected);
+      if(id){selected=id;renderGallery();scanPanel(item);}
+      break;
+    }
     case 'prices':if(!blocked(item))compareItem(item,{picked:selected});break;
     case 'backEditor':returnToItem(item);break;
     case 'generate':await generate();break;
@@ -640,6 +690,7 @@ async function load(){
     const [data,features]=await Promise.all([api('/api/items'),api('/api/config')]);
     pieces=data;
     Object.assign(config,features);
+    if(!config.ai)await refreshAi();
   }catch(error){savedError=error.message;}
   await route();
 }

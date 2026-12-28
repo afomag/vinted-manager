@@ -85,13 +85,17 @@ export function draft(fields = {}) {
   const size = clean(fields.size);
   const colour = clean(fields.color);
   const material = clean(fields.material);
-  const description = [
+  const details = String(fields.details ?? '').trim();
+  const lines = [
     [article, size && 'tamanho ' + size].filter(Boolean).join(', '),
     [condition, colour && 'Cor: ' + colour, material && 'Material: ' + material,
       model && !contains(article, model) && 'Referência: ' + model].filter(Boolean).join('\n'),
-    String(fields.details ?? '').trim()
-  ].filter(Boolean).join('\n\n');
-  return { title, description };
+    details
+  ].filter(Boolean);
+  if (lines.length && (condition || details || colour || material)) {
+    lines.push('Fotos reais da peça. Se precisares de mais pormenores, envia mensagem.');
+  }
+  return { title, description: lines.join('\n\n') };
 }
 
 export function searchUrl(fields = {}) {

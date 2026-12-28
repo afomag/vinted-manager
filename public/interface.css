@@ -73,6 +73,8 @@ dialog{overscroll-behavior:contain}
 .viewTabs button:hover{color:var(--red)}
 .verify:hover{color:var(--pine)}
 .scanBox .warn{color:#873721}
+#aiState{margin-top:8px;max-width:62ch}
+.listing .actions{margin-top:10px}
 .market-grid,.offer,.entry,.item small,#margin{font-variant-numeric:tabular-nums}
 #strategies:not(:empty){margin-top:28px}
 #strategies p{margin:8px 0 14px}

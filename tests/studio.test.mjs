@@ -21,7 +21,7 @@ test('o texto conserva os defeitos e evita repetir referências e revelar dados 
   const result=draft({name:'Sony WH-1000XM4',brand:'Sony',model:'WH-1000XM4',
     details:'Risco visível na lateral.',condition:'Bom',cost:145,location:'Estante A'});
   assert.equal(result.title,'Sony WH-1000XM4');
-  assert.equal(result.description,'Sony WH-1000XM4\n\nBom estado\n\nRisco visível na lateral.');
+  assert.equal(result.description,'Sony WH-1000XM4\n\nBom estado\n\nRisco visível na lateral.\n\nFotos reais da peça. Se precisares de mais pormenores, envia mensagem.');
   assert.equal(draft({name:'Mochila'}).description,'Mochila');
 });
 

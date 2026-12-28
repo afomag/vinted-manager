@@ -10,7 +10,7 @@ Com Node.js 22.13 ou superior e npm, executa `npm ci`, `npm test`, `npm run buil
 
 O Acervo usa o tema do sistema até escolheres o modo claro ou escuro no cabeçalho. A escolha fica neste navegador. No telemóvel e em janelas estreitas, a navegação passa para a parte inferior. Em **Estúdio**, podes fotografar diretamente, arrastar ou carregar várias imagens. A secção **Continuar a preparar** dá prioridade a até oito peças ainda por rever, sem venda nem ligação a um anúncio publicado. Se não houver peças pendentes, mostra as mais recentes.
 
-Com HTTPS ou no servidor local, usa **Instalar Acervo** no rodapé quando o navegador apresentar essa opção. Em alternativa, usa o menu do navegador ou, no iPhone, **Partilhar → Adicionar ao ecrã principal**. É necessário acesso ao servidor para consultar e guardar o inventário. O service worker só apresenta um aviso se a página inicial não responder; não guarda fichas, fotografias nem respostas da API em cache. A pré-visualização em `127.0.0.1` só é acessível no próprio computador.
+O Acervo é uma aplicação web instalável (PWA): abre no navegador e pode ficar no ecrã principal como uma app. Com HTTPS ou no servidor local, usa **Instalar Acervo** no rodapé quando o navegador apresentar essa opção. No iPhone, usa **Partilhar → Adicionar ao ecrã principal**. É necessário acesso ao servidor para consultar e guardar o inventário. O service worker guarda só a interface pública (páginas, estilos e scripts). Não guarda fichas, fotografias nem respostas da API. A pré-visualização em `127.0.0.1` só é acessível no próprio computador.
 
 As decisões visuais estão em `.stitch/DESIGN.md`. As quatro skills adaptadas ao projeto em `.cursor/skills/` são documentação de desenvolvimento e não entram no site.
 
@@ -53,5 +53,11 @@ O leitor procura texto junto de códigos de barras, lê até duas faixas de refe
 Durante a análise, o navegador compara os ficheiros para detetar duplicados exatos e estima a nitidez pelo contraste dos contornos. Uma superfície lisa também pode gerar um aviso. Nada é apagado automaticamente. Os resultados ficam em memória durante a sessão; usa **Analisar fotos** para repetir a verificação em todas as fotografias originais.
 
 Os resultados são sugestões editáveis. O sistema preenche campos vazios, preserva textos manuais e não estima estado, preço ou autenticidade. Se só reconhecer a marca ou o tamanho, completa o nome e gera o rascunho. Confirma os dados e retira da seleção fotos com informações pessoais ou números de série antes de exportar.
+
+## IA local e fotografias
+
+Nesta cópia local, o Acervo pode usar o Ollama neste computador para escrever o título e a descrição. Prefere um modelo já descarregado, como DeepSeek, Qwen ou Llama. Só envia os campos da ficha, sem custos, localização nem fotografias. Se a IA local não estiver pronta, gera um texto factual a partir da ficha. Revê sempre o resultado.
+
+**Melhorar foto** corrige luz, contraste e enquadramento no navegador. Se o fundo for uniforme, aplica um fundo claro. A fotografia original permanece no inventário. Não uses a edição para esconder defeitos.
 
 O primeiro build requer ligação para obter os pesos públicos MobileNet 1.0 224 do armazenamento do TensorFlow. O build verifica o conteúdo e guarda os ficheiros em .model-cache, fora do Git. As versões seguintes reutilizam a cópia local. A licença e a atribuição acompanham os recursos no diretório ocr.

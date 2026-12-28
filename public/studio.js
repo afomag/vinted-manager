@@ -68,6 +68,7 @@ export function studio(item, controls) {
     <div class="strip" ${photos.length<2&&!alt?'hidden':''}>${photos.map(id=>`<button data-pick="${id}" aria-label="Ver ${esc(label(id))}" aria-pressed="${id===picked}"><img alt="" src="${src(id)}">${included(item).includes(id)?'':'<span>'+icon('lock-keyhole')+'</span>'}</button>`).join('')}</div>
     <div class="tools">${photos.length>1&&!alt?iconButton('moveLeft','Mover foto para a esquerda','chevron-left')+iconButton('moveRight','Mover foto para a direita','chevron-right'):''}${!alt&&!cover&&!item.protectedPhotos?.includes(picked)?button('toggle',keep?'Retirar do ZIP':'Incluir no ZIP',keep?'check':'plus','ghost'):''}
       ${!alt&&!cover&&keep?button('choose','Tornar capa','star','ghost'):''}
+      ${!alt?button('retouch','Melhorar foto','sun','ghost'):''}
       ${item.alternative&&item.photos.includes(item.alternative)?button('variant',alt?'Ver original':'Ver edição','images','ghost'):''}
       ${iconButton('single','Descarregar foto','download')}</div>
       ${alt?'<p class="note">Estudo de luz gerado por IA. Alguns detalhes mudaram. Só para comparação privada.</p>':''}`;
@@ -128,6 +129,8 @@ export function studio(item, controls) {
       <input id="listingTitle" value="${esc(d.title)}">
       <div class="draftLine"><label for="listingBody">Descrição</label>${button('bodyCopy','Copiar','copy','ghost')}</div>
       <textarea id="listingBody" rows="6">${esc(d.description)}</textarea>
+      <p class="small">${controls.ai?.ready?'Texto preparado com IA local. Revê-o antes de publicar.':'Texto factual a partir da ficha. A IA local entra quando o modelo estiver pronto.'}</p>
+      <div class="actions">${button('rewrite','Reescrever com IA','refresh-cw','ghost')}</div>
       <div id="caution"></div>
       <div class="exportBar">${button('kit','Descarregar ZIP','download','dark')}${button('allCopy','Copiar tudo','copy')}</div>
       <div class="included">${icon('images')}${included(item).length} fotos e texto · ${item.photos.length-included(item).length} privadas fora do ZIP</div>`;
@@ -199,6 +202,16 @@ export function studio(item, controls) {
           download(blob,label(picked)+'.'+blob.type.split('/')[1]);break;
         }
         case 'choose': item.cover=picked;item.reviewed=false;save(item);photo();draw();break;
+        case 'retouch': {
+          const id=await controls.retouch?.(picked);
+          if(id){picked=id;photos=visible();photo();draw();}
+          break;
+        }
+        case 'rewrite': {
+          await controls.rewrite?.();
+          draw();
+          break;
+        }
         case 'moveLeft':case 'moveRight':{
           const next=moveVisiblePhoto(item.photos,picked,key==='moveLeft'?-1:1,item.alternative);
           if(next.join()===item.photos.join())return;
