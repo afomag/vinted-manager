@@ -1,4 +1,4 @@
-import { $, $$, button, escape as esc, euro, icon } from './ui.js';
+import { $, $$, button, escape as esc, euro, icon, iconButton } from './ui.js';
 import { rows, filterInventory } from './business.js';
 import { dates, overview, stage, stages, today } from './finance.js';
 
@@ -17,10 +17,15 @@ function monthPicker(items){
     const key=fields.soldOn?.slice(0,7);
     if(/^\d{4}-(0[1-9]|1[0-2])$/.test(key))months.add(key);
   }
-  return `<div class="db-month">${icon('calendar-days')}
+  const ordered=[...months].sort().reverse(),index=ordered.indexOf(period);
+  return `<div class="db-period" role="group" aria-label="Período do relatório">
+    ${iconButton('olderMonth','Mês anterior','chevron-left')}
+    <div class="db-month">${icon('calendar-days')}
     <select id="period" name="period" aria-label="Mês do relatório" autocomplete="off">
-      ${[...months].sort().reverse().map(m=>`<option value="${m}" ${m===period?'selected':''}>${monthName(m).replace(/^./,c=>c.toUpperCase())}</option>`).join('')}
-    </select></div>`;
+      ${ordered.map(m=>`<option value="${m}" ${m===period?'selected':''}>${monthName(m).replace(/^./,c=>c.toUpperCase())}</option>`).join('')}
+    </select></div>
+    <button type="button" class="iconBtn" data-act="newerMonth" aria-label="Mês seguinte" title="Mês seguinte" ${index===0?'disabled':''}>${icon('chevron-right')}</button>
+  </div>`;
 }
 
 function statement({current:r,history,change}){
@@ -28,15 +33,21 @@ function statement({current:r,history,change}){
   const line=(name,value,delta)=>`<tr>
     <th scope="row">${name}</th><td>${money(value)}</td>
     <td>${delta===null?'—':(delta>0?'+':'')+money(delta)}</td></tr>`;
+  const delta=change.profit;
+  const comparison=delta===null?'':delta===0?'Igual a '+monthName(previous):
+    `${delta>0?'+':''}${money(delta)} face a ${monthName(previous,true)}.`;
   return `<section class="db-statement">
-    <div class="db-heading"><h2>Contas do mês</h2><span>${count(r.sales.length,'venda')}</span></div>
+    <div class="db-heading"><h2>Lucro líquido</h2><span>${count(r.sales.length,'venda')}</span></div>
+    <div class="db-profit-line" aria-live="polite" aria-atomic="true">
+      <strong class="${r.profit<0?'db-loss':''}">${money(r.profit)}</strong>
+      ${comparison?`<span class="${delta<0?'db-loss':''}">${comparison}</span>`:''}
+    </div>
     <table aria-label="Resultados de ${monthName(period)} e diferença face a ${monthName(previous)}">
-      <thead><tr><th scope="col">Rubrica</th><th scope="col">Total</th>
-      <th scope="col" title="Diferença face a ${monthName(previous)}">Face a ${monthName(previous,true)}.</th></tr></thead>
+      <thead><tr><th scope="col">Movimentos</th><th scope="col">Total</th>
+      <th scope="col" title="Diferença face a ${monthName(previous)}">Variação</th></tr></thead>
       <tbody>${line('Faturação',r.revenue,change.revenue)}
       ${line('Custo de compra',r.missingCosts?null:r.cost,change.cost)}
       ${line('Despesas',r.fees,change.fees)}</tbody>
-      <tfoot>${line('Lucro líquido',r.profit,change.profit)}</tfoot>
     </table>
     ${r.missingCosts?`<p>${count(r.missingCosts,'venda')} sem custo de compra.</p>`:''}
     ${history.at(-2).missingCosts?'<p>Faltam custos no mês anterior. Não é possível comparar o lucro.</p>':''}
@@ -99,7 +110,7 @@ function stock({current:r,oldest},ctx){
     return `<button type="button" data-stage="${s}" ${n?'':'disabled'}>${s}<b>${n}</b>${icon('chevron-right')}</button>`;
   };
   return `<section class="db-stock">
-    <div class="db-heading"><h2>Stock atual</h2><span>${count(total,'peça')} por vender</span>
+    <div class="db-heading"><h2>Stock atual</h2><span>${count(total,'peça')}</span>
       <button type="button" class="db-more" data-all-stock ${total?'':'disabled'}>Ver stock${icon('chevron-right')}</button></div>
     ${total?`<div class="db-stock-body">
       <dl>${amount('Capital investido',r.capital,r.missingCapital,'custo')}
@@ -113,9 +124,9 @@ function stock({current:r,oldest},ctx){
 
 function emptyDashboard(){
   return `<div class="acervo-dashboard"><section class="db-empty">
-    <div><h1>Começa com a primeira peça</h1>
-      <p>Regista a compra e o preço do anúncio. Quando venderes a peça, indica o valor final em “Gerir” para veres o lucro do mês.</p>
-      <div class="db-buttons">${button('manual','Nova peça','plus')}${button('import','Importar cópia','upload','ghost')}</div>
+    <div><h1>O teu inventário está vazio</h1>
+      <p>Começa com uma fotografia no Estúdio ou importa uma cópia do teu inventário.</p>
+      <div class="db-buttons"><a class="btn dark" href="#inicio">${icon('camera')}Abrir Estúdio</a>${button('import','Importar cópia','upload','ghost')}</div>
     </div>
     <dl><div><dt>${icon('wallet')} Custo de compra</dt><dd>O que pagaste pela peça. Se foi oferecida, indica ${money(0)}.</dd></div>
     <div><dt>${icon('receipt-text')} Despesas adicionais</dt><dd>Inclui a embalagem e outros gastos da venda.</dd></div></dl>
@@ -132,23 +143,26 @@ export function dashboard(items,ctx){
   const {current:r,history,bestMargin,alerts}=data;
   const tasks=[
     ['missing',`Vendas sem custo de compra em ${monthName(period)}`,'receipt-text'],
-    ['unpriced','Anunciadas sem preço','tag'],
-    ['old','Em stock há 30 dias ou mais','clock-3']
+    ['unpriced','Anúncios sem preço','tag'],
+    ['old','Em stock há pelo menos 30 dias','clock-3']
   ].filter(([key])=>alerts[key].length);
   const recent=r.sales.length?r.sales:items;
   const title=r.sales.length?'Vendas do mês':'Peças recentes';
   root.innerHTML=`<div class="acervo-dashboard">
-    <div class="db-heading db-title"><h1>Visão geral</h1>${monthPicker(items)}</div>
+    <div class="db-heading db-title"><h1>Painel</h1>${monthPicker(items)}</div>
     <div class="db-book">
       ${statement(data)}${chart(history)}
       ${r.sales.length?`<div class="db-details">${byBrand(r.brands)}
         ${bestMargin?feature('Maior margem apurada',bestMargin.item,percentage.format(bestMargin.margin),ctx):''}</div>`:''}
     </div>
-    ${tasks.length?`<section class="db-tasks" aria-label="A rever">
-      ${tasks.map(([key,label,symbol])=>`<button type="button" data-alert="${key}">
-        ${icon(symbol)}<span>${label}</span><b>${alerts[key].length}</b>${icon('chevron-right')}</button>`).join('')}
-    </section>`:''}
-    ${stock(data,ctx)}
+    <div class="db-work">
+      ${stock(data,ctx)}
+      <section class="db-tasks"><h2>A rever</h2>
+        ${tasks.length?tasks.map(([key,label,symbol])=>`<button type="button" data-alert="${key}">
+          ${icon(symbol)}<span>${label}</span><b>${alerts[key].length}</b>${icon('chevron-right')}</button>`).join(''):
+          '<p>Sem alertas de preço, custo ou antiguidade.</p>'}
+      </section>
+    </div>
     <div class="db-heading db-table-title"><h2>${title}</h2>
       <button type="button" class="db-more" data-all-recent>${r.sales.length?'Ver todas as vendas':'Ver inventário'}${icon('chevron-right')}</button></div>
     ${rows(recent.slice(0,5),ctx)}
@@ -157,9 +171,15 @@ export function dashboard(items,ctx){
   const redraw=(month,focus)=>{
     period=month;
     dashboard(items,ctx);
-    $(focus,root).focus({preventScroll:true});
+    const control=$(focus,root);
+    (control&&!control.disabled?control:$('#period',root)).focus({preventScroll:true});
   };
   $('#period',root).onchange=e=>redraw(e.target.value,'#period');
+  const [older]=dates(period,2);
+  const next=new Date(`${period}-01T12:00Z`);
+  next.setUTCMonth(next.getUTCMonth()+1);
+  $('[data-act=olderMonth]',root).onclick=()=>redraw(older,'[data-act=olderMonth]');
+  $('[data-act=newerMonth]',root).onclick=()=>redraw(next.toISOString().slice(0,7),'[data-act=newerMonth]');
   const key=$('.db-key',root);
   for(const [i,b] of $$('[data-period]',root).entries()){
     b.onclick=()=>redraw(b.dataset.period,'[data-period][aria-pressed="true"]');

@@ -8,7 +8,7 @@ const money=n=>n==null?'—':euro(n/100);
 const date=d=>d?d.slice(0,10).split('-').reverse().join('/'):'—';
 const title=i=>esc(i.fields.name?.trim()||'Peça sem nome');
 const qty=n=>n+(n===1?' peça':' peças');
-let filters={},mode='tiles',privacy=false;
+let filters={},mode='tiles',privacy=false,facetsOpen=false;
 
 export function filterInventory({stage,ids,label}={}){
   filters=ids?{ids:new Set(ids),label:label||'Seleção do painel'}:{stage};
@@ -36,12 +36,14 @@ function manageButton(item){
   return `<button class="manage" data-manage="${esc(item.id)}" aria-label="Gerir ${title(item)}">${icon('sliders-horizontal')}Gerir</button>`;
 }
 
-function details(item,fallback){
+function details(item,fallback,price=''){
   const f=item.fields;
   const meta=[f.brand,f.size,privacy?'':f.location].filter(Boolean);
   if(listingUrl(f.listingUrl))meta.push('Anúncio publicado');
   const text=meta.join(' · ')||fallback;
-  return `<strong>${title(item)}</strong>${text?`<small>${esc(text)}</small>`:''}`;
+  const heading=`<strong>${title(item)}</strong>`;
+  return (price?`<span class="pieceLine">${heading}<b>${price}</b></span>`:heading)+
+    (text?`<small>${esc(text)}</small>`:'');
 }
 
 export function rows(items,ctx,selection=null){
@@ -71,12 +73,12 @@ function grid(items,ctx,selection){
     return `<article class="invPiece">
       ${selectBox(item,selection)}
       <button class="invOpen" data-piece="${esc(item.id)}">
-        <span class="invPrint">${cover(item,ctx,index)}${phase(f)}</span>
-        <span class="invCaption"><b>${money(priceOf(f))}</b><span>${esc(item.error?'Por guardar':ctx.statusOf(item))}</span></span>
-        ${details(item)}
+        <span class="invPrint">${cover(item,ctx,index)}</span>
+        ${details(item,'',money(priceOf(f)))}
+        ${item.error?'<small class="minus">Por guardar</small>':!sold(f)&&!listingUrl(f.listingUrl)?`<small>${esc(ctx.statusOf(item))}</small>`:''}
       </button>
       ${privacy?'':`<div class="invValues"><span>Custo ${money(cents(f.cost))}</span><span class="gain ${gain<0?'minus':''}">${sold(f)?'Lucro':'Lucro est.'} ${money(gain)}</span></div>`}
-      ${manageButton(item)}
+      <div class="invPieceActions">${phase(f)}${manageButton(item)}</div>
     </article>`;
   }).join('')}</div>`;
 }
@@ -108,7 +110,7 @@ export function inventoryView(items,ctx){
     </div>
     <div class="invToolbar">
       <div class="search">${icon('search')}<input type="search" name="query" id="find" autocomplete="off" placeholder="${privacy?'Peça, marca ou código…':'Peça, marca, fornecedor ou localização…'}" aria-label="Procurar peças" value="${esc(filters.query)}"></div>
-      <button id="invToggle" aria-controls="invFacets" aria-expanded="false">${icon('sliders-horizontal')}Filtros</button>
+      <button id="invToggle" aria-controls="invFacets" aria-expanded="${facetsOpen}">${icon('sliders-horizontal')}Filtros</button>
       ${dropdown('sort','order','Ordenar por',sorts)}
       <button id="invPrivacy" aria-label="Modo de privacidade" aria-pressed="${privacy}" title="Ocultar custo, lucro e localização">${icon(privacy?'lock-keyhole':'eye')}<span>Privacidade</span></button>
       <div class="invSwitcher" role="group" aria-label="Vista do inventário">
@@ -116,7 +118,7 @@ export function inventoryView(items,ctx){
         <button aria-label="Lista" title="Lista" data-mode="rows">${icon('list')}</button>
       </div>
     </div>
-    <div id="invFacets">${facets.map(([key,label,options])=>dropdown(key==='stage'?'filter':key==='status'?'listingFilter':key,key,label,[['',label],...options])).join('')}</div>
+    <div id="invFacets" ${facetsOpen?'':'hidden'}>${facets.map(([key,label,options])=>dropdown(key==='stage'?'filter':key==='status'?'listingFilter':key,key,label,[['',label],...options])).join('')}</div>
     <div class="invFilters"></div>
     <div class="spread invTally">
       <span role="status" id="invCount"></span>
@@ -173,9 +175,9 @@ export function inventoryView(items,ctx){
   }
   const toggle=$('#invToggle',root);
   toggle.onclick=()=>{
-    const open=toggle.getAttribute('aria-expanded')!=='true';
-    toggle.setAttribute('aria-expanded',String(open));
-    $('#invFacets',root).classList.toggle('isOpen',open);
+    facetsOpen=!facetsOpen;
+    toggle.setAttribute('aria-expanded',String(facetsOpen));
+    $('#invFacets',root).hidden=!facetsOpen;
   };
   $('#invPrivacy',root).onclick=()=>{
     privacy=!privacy;

@@ -1,15 +1,9 @@
 .acervo-dashboard {
-  --db-pad: 28px;
-  --db-gap: 24px;
+  --db-pad: 36px;
+  --db-gap: 26px;
   font-variant-numeric: tabular-nums;
   container: dashboard / inline-size;
 }
-.acervo-dashboard :is(h1,h2) {
-  font: 400 2.25rem/1.08 var(--serif);
-  letter-spacing: -.03em;
-  text-wrap: balance;
-}
-.acervo-dashboard h1 { font-size: 4rem }
 .db-heading,.db-buttons,.db-key,.db-ratios,.db-brands summary,.db-brands div {
   display: flex;
   align-items: center;
@@ -22,18 +16,22 @@
   font-size: .9rem;
 }
 .db-title { margin-bottom: var(--db-gap) }
+.db-period { display: flex; align-items: center; min-width: 0 }
+.db-period button:disabled { opacity: .35 }
 .db-month { position: relative; max-width: 100% }
 .db-month select {
   padding: 10px 36px 10px 40px;
   min-height: 44px;
-  width: auto;
+  width: 15.25rem;
   max-width: 100%;
   color: var(--ink);
   font-size: .94rem;
-  border: 1px solid var(--line);
+  font-weight: 550;
+  border: 1px solid transparent;
+  background-color: transparent;
   cursor: pointer;
 }
-.db-month select:hover { border-color: var(--pine) }
+.db-month select:hover { background-color: var(--tint) }
 .db-month .icon {
   position: absolute;
   left: 12px;
@@ -46,14 +44,15 @@
 /* As contas e o gráfico partilham o mesmo período. */
 .db-book {
   display: grid;
-  grid-template-columns: minmax(0, 9fr) minmax(0, 11fr);
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  padding: var(--db-pad);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  border-block: 1px solid var(--line);
+  padding-block: var(--db-gap) 18px;
   gap: var(--db-gap) var(--db-pad);
 }
 .db-book>* { min-width: 0 }
+.db-profit-line { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 18px; margin-top: 8px }
+.db-profit-line strong { font-size: 2.5rem; line-height: 1.12; letter-spacing: -.04em; font-weight: 560; overflow-wrap: anywhere }
+.db-profit-line span { font-size: .89rem; color: var(--pine); font-weight: 550 }
 .db-statement table {
   width: 100%;
   table-layout: fixed;
@@ -63,20 +62,16 @@
   text-align: right;
   overflow-wrap: anywhere;
 }
-.db-statement :is(th,td) { padding: 10px 4px; font-weight: 500 }
-.db-statement th:first-child { text-align: left; width: 36%; padding-left: 12px }
-.db-statement :is(th,td):last-child { padding-right: 12px }
+.db-statement :is(th,td) { padding: 9px 4px; font-weight: 500 }
+.db-statement th:first-child { text-align: left; width: 36%; padding-left: 0 }
+.db-statement :is(th,td):last-child { padding-right: 0 }
 .db-statement thead th,.db-statement tbody td:last-child { color: var(--muted); font-size: .85rem }
 .db-statement tbody :is(th,td) { border-top: 1px solid var(--line) }
 .db-statement tbody td:nth-child(2) { font-weight: 650 }
-.db-statement tfoot :is(th,td) { background: var(--pine); color: var(--on-pine); padding-block: 12px }
-.db-statement tfoot th { border-radius: 8px 0 0 8px }
-.db-statement tfoot td:last-child { border-radius: 0 8px 8px 0; font-size: .875rem }
-.db-statement tfoot td:nth-child(2) { font-size: 1.17rem; font-weight: 650; letter-spacing: -.02em }
 .db-statement p,.db-ratios,.db-stock p { margin-top: 12px }
 .db-ratios { gap: 4px 12px }
 .db-ratios b { margin-left: 4px; color: var(--ink); font-weight: 600 }
-.db-loss { color: var(--red) }
+.acervo-dashboard .db-loss { color: var(--red) }
 
 .db-chart {
   display: flex;
@@ -145,9 +140,9 @@
   text-decoration: underline;
   text-underline-offset: 4px;
 }
-.db-plot i { width: min(22px, 36%); position: absolute; border-radius: 3px }
-.db-revenue { right: 52%; background: var(--pine) }
-.db-profit { left: 52%; background: var(--red) }
+.db-plot i { width: min(18px, 36%); position: absolute; border-radius: 2px 2px 0 0 }
+.db-revenue { right: 52%; background: var(--series) }
+.db-profit { left: 52%; background: var(--pine) }
 .db-plot.db-no-sales { flex: none; min-height: 44px; margin: 0 }
 .db-no-sales button span { position: static }
 .db-no-sales::before { display: none }
@@ -160,10 +155,10 @@
   width: 10px;
   height: 10px;
   border-radius: 2px;
-  background: var(--pine);
+  background: var(--series);
   margin-right: 6px;
 }
-.db-key span:last-child::before { background: var(--red) }
+.db-key span:last-child::before { background: var(--pine) }
 
 .db-details {
   grid-column: 1/-1;
@@ -213,46 +208,43 @@
 .db-feature b { color: var(--pine); font-size: 1rem; font-weight: 650; overflow-wrap: anywhere }
 :is(.db-feature,.db-tasks button,.db-stages button,.db-more)>.icon:last-child { width: 16px; color: var(--muted) }
 
-.db-tasks {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 16px;
-  margin-top: 16px;
-}
+.db-work { display: grid; grid-template-columns: minmax(0,1.65fr) minmax(0,1fr); gap: var(--db-pad); margin-top: var(--db-gap) }
+.db-tasks { background: var(--tint); padding: 18px 22px; border-radius: 10px; align-self: start }
+.db-tasks h2 { margin-bottom: 10px }
+.db-tasks p { font-size: .9rem }
 .db-tasks button {
-  color: var(--red);
-  border: 1px solid color-mix(in srgb, var(--red) 28%, var(--paper));
-  background: color-mix(in srgb, var(--red) 5%, var(--paper));
-  padding-left: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding-inline: 0;
+  border-radius: 0;
+  gap: 12px;
 }
+.db-tasks button+button { border-top: 1px solid var(--line) }
+.db-tasks button>.icon:first-child { color: var(--red); width: 17px }
 .db-tasks b { font-weight: 700; margin-left: auto }
-.db-stock {
-  padding: var(--db-gap) var(--db-pad);
-  background: var(--tint);
-  margin-top: var(--db-gap);
-  border-radius: 16px;
-}
+.db-stock { min-width: 0 }
 .db-stock .db-heading span { margin-right: auto }
 .db-stock-body {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(310px, .9fr) minmax(0, 1fr);
-  gap: var(--db-pad);
+  grid-template-columns: minmax(0, 1fr) minmax(270px, .96fr);
+  gap: 12px 20px;
   align-items: center;
   margin-top: 12px;
 }
+.db-stock-body>:last-child { grid-column: 1/-1; border-top: 1px solid var(--line); padding: 14px 0 0 }
 .db-stock dl,.db-stages {
   display: grid;
   grid-template-columns: repeat(2, minmax(0,1fr));
   gap: 4px 12px;
 }
 .db-stock dt { color: var(--muted); font-size: .9rem }
-.db-stock dd { font-size: 1.45rem; font-weight: 600; letter-spacing: -.03em; overflow-wrap: anywhere }
+.db-stock dd { margin-top: 6px; font-size: 1.38rem; font-weight: 560; letter-spacing: -.03em; overflow-wrap: anywhere }
 .db-stock-body p { margin: 0 }
 .db-stages button { font-size: .875rem; gap: 4px; padding-inline: 6px }
 .db-stages b { margin-left: auto; font-weight: 650 }
 .db-stages button:disabled { opacity: 1; color: var(--muted) }
 .db-stages button:disabled svg { visibility: hidden }
-.db-table-title { margin: 32px 0 12px }
+.db-table-title { margin: 28px 0 10px; border-top: 1px solid var(--line); padding-top: 20px }
 .db-more { color: var(--pine) }
 .db-more:hover { text-decoration: underline; text-underline-offset: 4px }
 :is(.db-tasks button,.db-feature,.db-stages button,.db-more):hover:not(:disabled) {
@@ -276,42 +268,32 @@
 .db-empty p { margin: 16px 0 24px; max-width: 48ch; text-wrap: pretty }
 .db-buttons { justify-content: flex-start; gap: 8px }
 .db-buttons button { min-height: 44px }
-.db-buttons button:first-child { color: var(--on-pine); background: var(--pine); border-color: var(--pine) }
-.db-buttons button:first-child:hover { background: var(--ink) }
 .db-empty dt { display: flex; align-items: center; gap: 8px; font-weight: 600; color: var(--pine) }
 .db-empty dd { margin-top: 8px; font-size: .94rem; line-height: 1.5; color: var(--muted) }
 .db-empty dl>div+div { margin-top: 20px }
 
 @container dashboard (max-width: 1030px) {
-  .db-book,.db-stock { --db-pad: 20px }
-  .db-stock-body { grid-template-columns: 1fr minmax(300px,1fr); gap: 16px }
-  .db-stock-body>:last-child { grid-column: 1/-1; padding: 12px 0 0; border-top: 1px solid var(--line) }
-  .db-tasks { gap: 8px }
-  .db-tasks button { flex: 1 1 200px }
-  .db-statement :is(th,td) { padding-inline: 2px }
-  .db-statement th:first-child { padding-left: 8px }
-  .db-statement :is(th,td):last-child { padding-right: 8px }
+  .db-book,.db-work { --db-pad: 22px }
+  .db-work { grid-template-columns: minmax(0, 1fr) minmax(0,.8fr) }
+  .db-stock-body { grid-template-columns: minmax(0,1fr) }
 }
-@container dashboard (max-width: 825px) {
-  .db-title h1,.db-empty h1 { font-size: 3.25rem }
+@container dashboard (max-width: 760px) {
   .db-book { grid-template-columns: minmax(0, 1fr) }
   .db-chart { border: none; padding: 0 }
   .db-details { grid-template-columns: minmax(0,1fr); gap: 8px; padding-top: 8px }
   .db-details .db-feature { padding-inline: 0 }
   .db-brands summary { min-height: 44px }
-  .db-tasks button { flex-basis: 150px }
+  .db-work { grid-template-columns: minmax(0,1fr) }
+  .db-stock-body { grid-template-columns: minmax(0,1fr) minmax(270px,1fr) }
   .db-empty { grid-template-columns: minmax(0,1fr); gap: 32px }
 }
 @container dashboard (max-width: 640px) {
   .db-stock-body { grid-template-columns: minmax(0, 1fr) }
-  .db-tasks { display: grid }
-  .db-tasks button { width: 100% }
+  .db-tasks { padding: 16px }
   .db-heading { gap: 8px }
   .db-title,.db-stock { --db-gap: 16px }
-  .db-book,.db-stock { --db-pad: 16px }
-  .db-title h1 { font-size: 2.5rem }
-  .db-heading h2,.db-chart h2 { font-size: 1.95rem }
-  .db-month select { padding-inline: 10px 30px; background-position: right 8px center; font-size: .875rem }
+  .db-book,.db-work { --db-gap: 20px }
+  .db-month select { padding-inline: 8px 26px; width: 12rem; background-position: right 6px center; font-size: .875rem }
   .db-month .icon { display: none }
   .db-plot { margin-left: 56px; min-height: 136px }
   .db-axis,.db-plot button span { font-size: .75rem }
@@ -325,17 +307,18 @@
   .db-more { padding-inline: 0; gap: 4px; font-size: .85rem }
 }
 @container dashboard (max-width: 430px) {
-  .db-book,.db-stock { --db-pad: 12px; padding-block: 16px }
-  .db-statement table,.db-statement tfoot td:nth-child(2) { font-size: .85rem }
-  .db-statement thead th,.db-statement tbody td:last-child,.db-statement tfoot td:last-child { font-size: .79rem }
+  .db-title { gap: 4px; margin-bottom: 8px }
+  .db-period { justify-content: space-between; width: 100% }
+  .db-month select { width: 100%; text-align: center; font-size: 1rem }
+  .db-statement table { font-size: .88rem }
+  .db-statement thead th,.db-statement tbody td:last-child { font-size: .82rem }
+  .db-profit-line strong { font-size: 2rem }
   .db-statement th:first-child { width: 34% }
   .db-stock dd { font-size: 1.25rem }
   .db-stock dt,.db-ratios,.db-heading>span { font-size: .83rem }
-  .db-stock .db-heading span { width: 100%; order: 1 }
   .db-stages { gap: 0 4px }
   .db-stages button { padding-inline: 0 }
   .db-empty { padding: 28px 20px }
-  .db-empty h1 { font-size: 2.65rem }
   .db-buttons button { padding-inline: 10px }
 }
 @media (prefers-reduced-motion: reduce) {

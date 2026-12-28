@@ -29,7 +29,7 @@ export function studio(item, controls) {
   const live=()=>root.querySelector('#showcase')===frame;
   const label=id=>item.labels?.[id]||'Fotografia '+(photos.indexOf(id)+1);
   root.innerHTML=`<article id="showcase">
-    <div class="trail spread"><div class="row"><a href="#inventario">Inventário</a>${icon('chevron-right')}<span>Preparar anúncio</span></div><span id="saveState"></span></div>
+    <div class="trail spread"><div class="row"><a href="${controls.origin.href}">${esc(controls.origin.label)}</a>${icon('chevron-right')}<span>Preparar anúncio</span></div><span id="saveState"></span></div>
     <div class="desk">
       <section id="album" aria-label="Fotografias"></section>
       <section class="listing">
@@ -41,8 +41,11 @@ export function studio(item, controls) {
         ${button('editDetails','Editar ficha','pen-line','ghost')}</div>
         <div id="views" class="viewTabs" role="group" aria-label="Preparar anúncio"></div>
         <div id="contents"></div>
-        <label class="block">Link do anúncio publicado<input id="listingUrl" name="listingUrl" type="url" inputmode="url" autocomplete="off" placeholder="https://www.vinted.pt/items/…" value="${esc(listingUrl(f.listingUrl))}"></label>
-        <p class="small"><a id="published" target="_blank" rel="noopener noreferrer" ${listingUrl(f.listingUrl)?'href="'+esc(listingUrl(f.listingUrl))+'"':'hidden'}>Abrir anúncio publicado</a></p>
+        <details class="publishedLink" ${listingUrl(f.listingUrl)?'open':''}>
+          <summary>Link do anúncio publicado${icon('chevron-down')}</summary>
+          <input id="listingUrl" aria-label="Link do anúncio na Vinted" name="listingUrl" type="url" inputmode="url" autocomplete="off" placeholder="https://www.vinted.pt/items/…" value="${esc(listingUrl(f.listingUrl))}">
+          <p class="small"><a id="published" target="_blank" rel="noopener noreferrer" ${listingUrl(f.listingUrl)?'href="'+esc(listingUrl(f.listingUrl))+'"':'hidden'}>Abrir anúncio publicado</a></p>
+        </details>
       </section>
     </div>
   </article>`;
@@ -62,18 +65,22 @@ export function studio(item, controls) {
       ${iconButton('full','Ampliar foto','maximize-2')}
       <div class="photoCaption"><span>${esc(label(picked))}</span><span>${alt?'IA':(index+1)+' / '+photos.length}</span></div>
     </div>
-    <div class="strip">${photos.map((id,i)=>`<button data-pick="${id}" aria-label="Ver ${esc(label(id))}" aria-pressed="${id===picked}"><img alt="" src="${src(id)}">${included(item).includes(id)?'':'<span>'+icon('lock-keyhole')+'</span>'}</button>`).join('')}</div>
-    <div class="tools">${iconButton('moveLeft','Mover foto para a esquerda','chevron-left')}${iconButton('moveRight','Mover foto para a direita','chevron-right')}${!alt&&!cover&&!item.protectedPhotos?.includes(picked)?button('toggle',keep?'Retirar do ZIP':'Incluir no ZIP',keep?'check':'plus','ghost'):''}
+    <div class="strip" ${photos.length<2&&!alt?'hidden':''}>${photos.map(id=>`<button data-pick="${id}" aria-label="Ver ${esc(label(id))}" aria-pressed="${id===picked}"><img alt="" src="${src(id)}">${included(item).includes(id)?'':'<span>'+icon('lock-keyhole')+'</span>'}</button>`).join('')}</div>
+    <div class="tools">${photos.length>1&&!alt?iconButton('moveLeft','Mover foto para a esquerda','chevron-left')+iconButton('moveRight','Mover foto para a direita','chevron-right'):''}${!alt&&!cover&&!item.protectedPhotos?.includes(picked)?button('toggle',keep?'Retirar do ZIP':'Incluir no ZIP',keep?'check':'plus','ghost'):''}
       ${!alt&&!cover&&keep?button('choose','Tornar capa','star','ghost'):''}
       ${item.alternative&&item.photos.includes(item.alternative)?button('variant',alt?'Ver original':'Ver edição','images','ghost'):''}
       ${iconButton('single','Descarregar foto','download')}</div>
       ${alt?'<p class="note">Estudo de luz gerado por IA. Alguns detalhes mudaram. Só para comparação privada.</p>':''}`;
+    if(photos.length>1&&!alt){
+      $('[data-act=moveLeft]',album).disabled=index===0;
+      $('[data-act=moveRight]',album).disabled=index===photos.length-1;
+    }
     $('.strip',album).scrollLeft=scroll;
     for(const b of $$('[data-pick]',album))b.onclick=()=>{picked=b.dataset.pick;photo();};
     const selected=$('[data-pick][aria-pressed=true]',album);
     if(focused){
       const control=focused.act&&$(`[data-act="${focused.act}"]`,album);
-      (control||selected)?.focus({preventScroll:true});
+      (control&&!control.disabled?control:selected)?.focus({preventScroll:true});
     }
     if(selected && (focused || restore)){
       const strip=$('.strip',album);
@@ -105,7 +112,7 @@ export function studio(item, controls) {
     }
     if(tab==='review'){
       const completed=item.checks.filter(c=>c.done).length;
-      area.innerHTML=`<div class="spread"><h3>Antes de publicar</h3><span class="small" role="status">${completed} de ${item.checks.length}</span></div>${item.note?'<p class="note">'+esc(item.note)+'</p>':''}
+      area.innerHTML=`<div class="spread"><h2>Antes de publicar</h2><span class="small" role="status">${completed} de ${item.checks.length}</span></div>${item.note?'<p class="note">'+esc(item.note)+'</p>':''}
         ${(item.checks||[]).map((c,i)=>`<label class="verify"><input type="checkbox" data-check="${i}" ${c.done?'checked':''}>${esc(c.text)}</label>`).join('')}
         <p class="small">${included(item).length} fotos no ZIP. As fotos privadas ficam no teu inventário.</p>
         ${item.stale?'<p class="warn">A ficha mudou. Atualiza o rascunho em Editar ficha.</p>':''}

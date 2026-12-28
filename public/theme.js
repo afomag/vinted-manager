@@ -6,7 +6,7 @@
   function apply(){
     const dark=preference?preference==='dark':system.matches;
     document.documentElement.dataset.theme=dark?'dark':'light';
-    document.querySelector('meta[name=theme-color]').content=dark?'#171d1a':'#fbfaf7';
+    document.querySelector('meta[name=theme-color]').content=dark?'#19191b':'#fafaf8';
     const toggle=document.querySelector('#theme');
     if(!toggle)return;
     toggle.setAttribute('aria-pressed',dark);
@@ -24,6 +24,10 @@
   document.addEventListener('DOMContentLoaded',()=>{
     apply();
     document.querySelector('.skip').onclick=()=>document.querySelector('#app').focus();
+    document.querySelector('#top').onclick=()=>{
+      window.scrollTo(0,0);
+      document.querySelector('.brand').focus({preventScroll:true});
+    };
     document.querySelector('#theme').onclick=()=>{
       preference=document.documentElement.dataset.theme==='dark'?'light':'dark';
       try{localStorage.setItem('acervo-theme',preference);}catch{}

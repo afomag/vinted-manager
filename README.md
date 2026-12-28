@@ -8,7 +8,7 @@ Com Node.js 22.13 ou superior e npm, executa `npm ci`, `npm test`, `npm run buil
 
 ## Interface e instalação
 
-O Acervo usa o tema do sistema até escolheres o modo claro ou escuro no cabeçalho. A escolha fica neste navegador. No telemóvel, a navegação passa para a parte inferior. Em **Estúdio**, podes fotografar diretamente ou carregar várias imagens. A página mostra as peças recentes sem abrir automaticamente a última ficha.
+O Acervo usa o tema do sistema até escolheres o modo claro ou escuro no cabeçalho. A escolha fica neste navegador. No telemóvel e em janelas estreitas, a navegação passa para a parte inferior. Em **Estúdio**, podes fotografar diretamente, arrastar ou carregar várias imagens. A secção **Continuar a preparar** dá prioridade a até oito peças ainda por rever, sem venda nem ligação a um anúncio publicado. Se não houver peças pendentes, mostra as mais recentes.
 
 Com HTTPS ou no servidor local, usa **Instalar Acervo** no rodapé quando o navegador apresentar essa opção. Em alternativa, usa o menu do navegador ou, no iPhone, **Partilhar → Adicionar ao ecrã principal**. É necessário acesso ao servidor para consultar e guardar o inventário. O service worker só apresenta um aviso se a página inicial não responder; não guarda fichas, fotografias nem respostas da API em cache. A pré-visualização em `127.0.0.1` só é acessível no próprio computador.
 
@@ -34,7 +34,7 @@ O serviço opcional de entrega inicial admite apenas a criação de uma ficha nu
 
 ## Painel e inventário
 
-O painel compara as contas com o mês anterior e permite escolher um dos últimos seis meses no gráfico. O destaque de margem usa o lucro apurado dividido pelo valor final da venda. Os alertas abrem o inventário filtrado com as peças correspondentes.
+O painel compara as contas com o mês anterior. Usa as setas ao lado do mês para avançar ou recuar, ou escolhe um mês no seletor ou no gráfico. O destaque de margem usa o lucro apurado dividido pelo valor final da venda. Os alertas abrem o inventário filtrado com as peças correspondentes.
 
 Na grelha ou na lista, podes combinar filtros de marca, tamanho, preço, estado da venda, condição e estado do anúncio. A seleção em lote altera a localização ou o fornecedor das peças em stock. Uma venda não pode entrar no lote. O modo **Privacidade** oculta custos, lucros e localizações na listagem; não é um controlo de acesso e não altera o painel financeiro, a ficha nem os ficheiros exportados.
 

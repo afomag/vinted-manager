@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#fbfaf7">
+  <meta name="theme-color" content="#fafaf8">
   <meta name="robots" content="noindex,nofollow">
   <title>Acervo · Estúdio de revenda</title>
   <link rel="icon" href="/mark.svg">
@@ -22,22 +22,22 @@
   <button class="skip">Saltar para o conteúdo</button>
   <header>
     <div class="shell mast">
-      <a class="brand" href="#painel"><img alt="" src="/mark.svg">acervo</a>
+      <a class="brand" href="#painel" aria-label="Acervo, abrir painel"><img alt="" width="30" height="30" src="/mark.svg">acervo</a>
       <nav aria-label="Navegação principal">
         <a href="#painel"><svg class="icon" aria-hidden="true"><use href="/icons.svg#layout-grid"/></svg>Painel</a>
-        <a href="#inicio"><svg class="icon" aria-hidden="true"><use href="/icons.svg#camera"/></svg>Estúdio</a>
         <a href="#inventario"><svg class="icon" aria-hidden="true"><use href="/icons.svg#shirt"/></svg>Inventário</a>
+        <a href="#inicio"><svg class="icon" aria-hidden="true"><use href="/icons.svg#camera"/></svg>Estúdio</a>
         <a href="#precos"><svg class="icon" aria-hidden="true"><use href="/icons.svg#tag"/></svg>Preços</a>
       </nav>
       <div class="account">
         <button id="theme" class="iconBtn" aria-label="Modo escuro"><svg class="icon" aria-hidden="true"><use href="/icons.svg#moon"/></svg></button>
-        <button id="info" class="iconBtn" aria-label="Ajuda e privacidade"><svg class="icon"><use href="/icons.svg#circle-help"/></svg></button>
+        <button id="info" class="iconBtn" aria-label="Ajuda e privacidade" title="Ajuda e privacidade"><svg class="icon" aria-hidden="true"><use href="/icons.svg#circle-help"/></svg></button>
         <button class="dark" data-new aria-label="Nova peça"><svg class="icon" aria-hidden="true"><use href="/icons.svg#plus"/></svg><span>Nova peça</span></button>
       </div>
     </div>
   </header>
   <main class="shell" id="app" tabindex="-1"><p>A abrir o estúdio…</p></main>
-  <footer class="shell"><span>Acervo</span><button class="link" id="install" hidden>Instalar Acervo</button><span id="privacy"></span></footer>
+  <footer class="shell"><span id="privacy"></span><button class="link" id="install" hidden>Instalar Acervo</button><button class="link" id="top">Voltar ao topo</button></footer>
   <dialog id="dialog"></dialog>
   <div id="toast" role="status" hidden></div>
   <input id="files" type="file" accept="image/*" multiple hidden>

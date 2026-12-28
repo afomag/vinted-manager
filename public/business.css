@@ -2,7 +2,6 @@
 .inventory,.ledger,#manageForm{font-variant-numeric:tabular-nums}
 .inventory{container-type:inline-size}
 .invTitle{gap:12px;margin-bottom:24px}
-.invTitle h1{font:400 4rem/1 var(--serif);letter-spacing:-.035em}
 .inventory :is(button,input,select,summary),.ledger button,#dialog:has(#manageForm,#invBatchForm) button{min-height:44px}
 .inventory :is(select,input:not([type=checkbox])){min-width:0;background-color:var(--surface);color:var(--ink);border-color:var(--line)}
 html[data-theme=dark] :is(.inventory,#manageForm,#invBatchForm){color-scheme:dark}
@@ -23,10 +22,9 @@ html[data-theme=dark] :is(.inventory,#manageForm,#invBatchForm){color-scheme:dar
 .invToolbar select{width:12rem}
 .invToolbar>button{min-height:46px}
 #invPrivacy[aria-pressed=true],#invToggle[aria-expanded=true],.invSwitcher button[aria-pressed=true]{background:var(--pine);color:var(--on-pine);border-color:var(--pine)}
-.invSwitcher{flex:none;border-radius:9px;border:1px solid var(--line);background:var(--surface)}
-.invSwitcher button{padding:0;width:46px;border:none;background:transparent;color:var(--muted)}
+.invSwitcher{flex:none;border-radius:7px;border:1px solid var(--line);background:var(--surface)}
+.invSwitcher button{padding:0;width:44px;border:none;background:transparent;color:var(--muted);border-radius:6px}
 .invSwitcher button:hover,.invFiles button:hover,.manage:hover{background:var(--tint);color:var(--pine)}
-#invToggle{display:none}
 #invFacets{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-top:10px}
 #invFacets select{background-color:var(--paper);font-size:.94rem;text-overflow:ellipsis}
 #invFacets select:has(option:checked:not([value=""])){background-color:var(--tint);border-color:var(--pine)}
@@ -51,17 +49,22 @@ html[data-theme=dark] :is(.inventory,#manageForm,#invBatchForm){color-scheme:dar
 .inventory .empty h2{font-size:2.35rem}
 
 /* Grelha de provas fotográficas. */
-.invGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:30px 20px}
-.invPiece{position:relative;min-width:0;display:flex;flex-direction:column;content-visibility:auto;contain-intrinsic-block-size:auto 490px;padding-bottom:3px}
+.invGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px 20px}
+.invPiece{position:relative;min-width:0;display:flex;flex-direction:column;padding-bottom:3px}
+.invPiece:nth-child(n+49){content-visibility:auto;contain-intrinsic-block-size:auto 490px}
 .invPiece .invCheck{position:absolute;top:5px;left:5px;z-index:1}
-.invPiece .invCheck input{box-shadow:0 0 0 4px var(--surface);border-radius:3px}
+.invPiece .invCheck input{box-shadow:0 0 0 3px var(--surface);border-radius:3px}
+@media(hover:hover) and (pointer:fine){
+  .invPiece:not(:hover,:focus-within,:has(:checked)) .invCheck{opacity:0}
+  .inventory:has(.invBatch:not([hidden])) .invPiece .invCheck{opacity:1}
+}
 .invPiece:has(:checked) .invPrint{outline:3px solid var(--pine);outline-offset:-3px}
 .invOpen,.ledger .identity{width:100%;border:none;background:transparent;text-align:left;padding:0;min-width:0}
 .invOpen{display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch;gap:0;overflow-wrap:anywhere;flex:1}
 .invPrint{flex:none;width:100%}
 .invOpen:hover,.ledger .identity:hover{background:transparent;color:var(--red)}
 .invOpen:focus-visible{outline-offset:-3px}
-.invPrint,.ledger .identity :is(img,.noPhoto){position:relative;display:grid;place-items:center;aspect-ratio:4/5;border-radius:11px;background:var(--tint);overflow:hidden}
+.invPrint,.ledger .identity :is(img,.noPhoto){position:relative;display:grid;place-items:center;aspect-ratio:4/5;border-radius:6px;background:var(--tint);overflow:hidden}
 .invPrint img{width:100%;height:100%;object-fit:cover;position:absolute;inset:0}
 .invPrint .noPhoto{display:grid;justify-items:center;gap:8px;color:var(--muted);font-size:.88rem;font-weight:450}
 .invPrint .noPhoto .icon{width:35px;height:35px;stroke-width:1.3}
@@ -69,26 +72,30 @@ html[data-theme=dark] :is(.inventory,#manageForm,#invBatchForm){color-scheme:dar
 .invPhase::before{content:'';width:8px;height:8px;flex:none;background:var(--muted);border-radius:50%}
 .invPhase:is([data-phase=Anunciado],[data-phase=Reservado])::before{background:var(--red)}
 .invPhase:is([data-phase=Vendido],[data-phase=Enviado],[data-phase=Concluído])::before{background:var(--pine)}
-.invPrint .invPhase{position:absolute;bottom:12px;left:12px;font-size:.84rem;padding:6px 10px;border-radius:6px;background:var(--surface)}
-.invCaption,.invValues{display:flex;align-items:baseline;flex-wrap:wrap;justify-content:space-between;gap:3px 8px;color:var(--muted);font-size:.85rem;font-weight:450}
-.invCaption{margin:13px 0 6px}
-.invCaption b{font-size:1.18rem;letter-spacing:-.025em;font-weight:650;color:var(--pine)}
+.invPieceActions,.invValues{display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:3px 8px;color:var(--muted);font-size:.85rem;font-weight:450}
+.invPieceActions .invPhase{font-size:.84rem}
+.invPieceActions .invPhase::before{width:6px;height:6px}
 .invOpen strong,.ledger .identity strong{display:block;line-height:1.27;font-size:1.03rem;font-weight:600;letter-spacing:-.02em}
 .invOpen small,.ledger .identity small{display:block;margin-top:4px;font-weight:400}
-.invValues{margin-top:10px;border-top:1px solid var(--line);padding:10px 0 3px;overflow-wrap:anywhere}
+.invValues{margin-top:12px;border-top:1px solid var(--line);padding:10px 0 2px;overflow-wrap:anywhere}
 .invPiece .manage,.ledger .manage{padding-inline:12px;font-size:.9rem;color:var(--pine)}
-.invPiece .manage{align-self:flex-start;background:transparent;border:0;padding-left:0}
+.invPiece .manage{background:transparent;border:0;padding:0;gap:6px}
 .invPiece .manage:focus-visible{outline-offset:-3px}
 .invPiece .manage:hover{color:var(--red);text-decoration:underline;text-underline-offset:4px}
 .manage .icon{width:16px}
 .gain{color:var(--pine);font-weight:600}
-.gain.minus,#manageForm #problem{color:var(--red)}
+.minus,#manageForm #problem{color:var(--red)}
 
 /* Lista partilhada entre o inventário e o painel. */
-.ledger{container-type:inline-size;min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:13px}
+.ledger{container-type:inline-size;min-width:0}
 .ledger :is(.columns,.record){display:grid;grid-template-columns:minmax(0,2.6fr) minmax(110px,1fr) 1fr 1fr 1fr 92px;align-items:center;gap:14px;padding:13px 18px;font-size:.92rem;overflow-wrap:anywhere}
 .ledger.isPrivate :is(.columns,.record){grid-template-columns:minmax(0,2.6fr) minmax(110px,1fr) 1fr 92px}
-.ledger .columns{background:var(--tint);font-size:.86rem;font-weight:550;color:var(--muted);border-radius:12px 12px 0 0}
+.ledger .columns{background:var(--tint);font-size:.86rem;font-weight:550;color:var(--muted);border-radius:5px}
+.ledger .manage{border:0;background:transparent}
+.ledger .manage:hover{background:var(--tint)}
+@container (min-width:901px){
+  .ledger .columns span:nth-child(n+3),.ledger .record :is(.paid,.gain,.ask){text-align:right}
+}
 .ledger .record+.record,.ledger .footnote{border-top:1px solid var(--line)}
 .ledger .record:has(:checked){background:var(--tint)}
 .ledger .invIdentity,.ledger .identity>span{min-width:0}
@@ -146,21 +153,19 @@ html[data-theme=dark] :is(.inventory,#manageForm,#invBatchForm){color-scheme:dar
 @container (max-width:990px){
   .invGrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:24px 16px}
   #invFacets{grid-template-columns:repeat(3,minmax(0,1fr))}
-  .invTitle h1{font-size:3.4rem}
   #invPrivacy{padding:0;width:46px;flex:none}
   #invPrivacy span{display:none}
 }
 @container (max-width:700px){
+  .invPiece:nth-child(n+49){contain-intrinsic-block-size:auto 410px}
   .invTitle{margin-bottom:16px}
-  .invTitle h1{font-size:2.9rem}
   .invFiles summary{font-size:.86rem;gap:6px}
   .invFiles summary .icon:first-child{display:none}
   .invToolbar{display:grid;grid-template-columns:minmax(0,1fr) 46px auto;gap:8px}
   .invToolbar .search{grid-column:1/3}
   #invToggle{display:flex;padding:0 10px;gap:5px;font-size:.88rem}
   .invToolbar select{width:100%;padding-left:8px}
-  #invFacets{display:none;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-  #invFacets.isOpen{display:grid}
+  #invFacets{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
   #invFacets select{font-size:1rem;padding-left:8px}
   .invGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 12px}
   .invTally{padding-block:5px}
@@ -169,9 +174,9 @@ html[data-theme=dark] :is(.inventory,#manageForm,#invBatchForm){color-scheme:dar
   .invBatch :is(button,strong){font-size:.86rem}
   .invBatch button{padding-inline:8px}
   .invBatch .icon{display:none}
-  .invPrint .invPhase{left:8px;bottom:8px;font-size:.8rem;padding:5px 8px}
-  .invCaption{margin-top:10px;font-size:.8rem}
-  .invCaption b{font-size:1.06rem}
+  .invPieceActions .manage .icon{display:none}
+  .invPieceActions .manage{min-width:44px}
+  .invPieceActions .invPhase,.invPieceActions .manage{font-size:.8rem}
   .invOpen strong{font-size:.98rem}
   .invOpen small,.invValues{font-size:.83rem}
   .invValues{padding-top:8px}
@@ -179,7 +184,6 @@ html[data-theme=dark] :is(.inventory,#manageForm,#invBatchForm){color-scheme:dar
 @container (max-width:340px){
   .invFiles summary{font-size:.8rem}
   .invTitle{gap:4px}
-  .invTitle h1{font-size:2.5rem}
   .invFiles{margin-left:auto}
 }
 @media(max-width:680px){
